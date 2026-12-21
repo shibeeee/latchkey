@@ -20,6 +20,24 @@ test("it comes to the front only when asked to", async () => {
   expect(b.focused).toEqual([1]);
 });
 
+test("a tab opened from Claude's background tab doesn't take the user away; from the tab they are on it may", async () => {
+  for (const switchFirst of [true, false]) {
+    const b = await startBackground();
+    const mine = b.addTab("https://mine.test/", { active: true });
+    const { tabId } = (await b.call("tab_open", { url: "https://a.test/" })).result as { tabId: number };
+    const popUp = (from: number) => {
+      if (switchFirst) b.ev.activated.emit({ tabId: b.nextTabId(), previousTabId: from });
+      const t = b.addTab("https://a.test/pop", { openerTabId: tabId, active: true });
+      if (!switchFirst) b.ev.activated.emit({ tabId: t.id, previousTabId: from });
+      return t.id;
+    };
+    popUp(mine.id);
+    expect(b.tabs.get(mine.id)!.active).toBe(true);
+    const watched = popUp(tabId);
+    expect(b.tabs.get(watched)!.active).toBe(true);
+  }
+});
+
 test("reading, acting and capturing in a background tab leave the user's tab in front", async () => {
   const b = await startBackground({ askBeforeActing: false });
   const mine = b.addTab("https://mine.test/", { active: true });

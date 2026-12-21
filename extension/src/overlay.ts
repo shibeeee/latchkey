@@ -19,6 +19,7 @@ import { DARK, KEY_ICON, LIGHT } from "./lib/theme";
   let stopped = false;
   let asking: string | null = null; // the site the open question is about
   let askOwn = false; // the question covers all of Claude's own tabs, not only this one
+  let askOther = false; // the question is about another tab
   let askShownAt = 0;
   let until = 0;
   let host: HTMLElement | undefined;
@@ -302,7 +303,7 @@ import { DARK, KEY_ICON, LIGHT } from "./lib/theme";
     name.textContent = `Allow Claude on ${siteName(site)}?`;
     const scope = make(el, "div", { color: "var(--muted)", font: `400 13px/1.45 ${SANS}`, margin: "5px 0 14px" });
     scope.id = "scope";
-    scope.textContent = askOwn ? "Allow covers reading and acting on this site in tabs Claude opened, until Firefox closes." : "Allow covers reading and acting in this tab, until it moves to another site.";
+    scope.textContent = askOwn ? "Allow covers reading and acting on this site in tabs Claude opened, until Firefox closes." : askOther ? "Allow covers reading and acting in your other tab on this site, until it moves to another site." : "Allow covers reading and acting in this tab, until it moves to another site.";
     const pair = make(el, "div", { display: "grid", "grid-template-columns": "1fr 1fr", gap: "8px" });
     button(pair, "Don't allow", false, answer(false));
     button(pair, "Allow", true, answer(true));
@@ -343,7 +344,7 @@ import { DARK, KEY_ICON, LIGHT } from "./lib/theme";
     const el = mountBar();
     if (!mode) { showBar(el, false); return; }
     // Redrawn only when something changed, so keyboard focus isn't lost.
-    const key = JSON.stringify([mode, mode === "ask" ? [asking, askOwn] : collapsed]);
+    const key = JSON.stringify([mode, mode === "ask" ? [asking, askOwn, askOther] : collapsed]);
     if (key !== barDrawn) {
       const focused = !!root?.activeElement;
       barDrawn = key;
@@ -370,10 +371,11 @@ import { DARK, KEY_ICON, LIGHT } from "./lib/theme";
     if (anim) anim.onfinish = hide; else hide();
   }
 
-  interface BarState { until?: number; stopped?: boolean; ask?: string | null; own?: boolean }
+  interface BarState { until?: number; stopped?: boolean; ask?: string | null; own?: boolean; other?: boolean }
 
   function setState(next: BarState): void {
     if (typeof next.own === "boolean") askOwn = next.own;
+    askOther = next.other === true;
     if (typeof next.until === "number") until = next.until;
     if (next.ask !== undefined) {
       if (next.ask && next.ask !== asking) { askShownAt = performance.now(); collapsed = false; }

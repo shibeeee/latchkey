@@ -94,7 +94,7 @@ function closeForm(): void {
 async function submit(): Promise<void> {
   const path = input.value.trim().replace(/[\\/]+$/, "");
   if (!path) { showMessage("Enter a folder path."); return; }
-  if (!isAbsolute(path)) { showMessage("Use a full path that starts with / (or a drive letter)."); return; }
+  if (!isAbsolute(path)) { showMessage("Use a full path, like C:\\Projects\\my-site or /home/me/my-site."); return; }
   if (isRootOrHome(path)) { showMessage("Too broad. Pick a project folder instead."); return; }
   if (folders.includes(path)) { showMessage("That folder is already in the list."); return; }
   const hidden = inHiddenFolder(path);
@@ -190,11 +190,13 @@ async function refreshStatus(): Promise<void> {
   if ($("connection").textContent !== line) $("connection").textContent = line;
   const { audit = [] } = (await browser.storage.local.get("audit")) as { audit?: AuditEntry[] };
   const recent = audit.slice(-20).reverse();
+  $("auditClear").hidden = !recent.length;
   if (auditShown === JSON.stringify(recent) && auditShown) return;
   auditShown = JSON.stringify(recent);
   $("audit").replaceChildren(...recent.map(auditItem));
   if (!recent.length) { const li = document.createElement("li"); li.className = "none"; li.textContent = "Nothing yet."; $("audit").append(li); }
 }
+$("auditClear").addEventListener("click", async () => { await browser.storage.local.set({ audit: [] }); await refreshStatus(); });
 void refreshStatus();
 setInterval(refreshStatus, 1000);
 

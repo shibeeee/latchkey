@@ -134,7 +134,7 @@ export async function startBackground(settings: Record<string, unknown> = {}) {
   const fromUi = (msg: Record<string, unknown>, sender: Record<string, unknown> = {}): Promise<unknown> => Promise.resolve(ev.message.emit(msg, sender)[0]);
 
   return {
-    tabs, sent, store, page, ev, captures, focused, addTab, moveTo, load, fromUi, toHost,
+    tabs, sent, store, page, ev, captures, focused, nextTabId: () => nextTab, addTab, moveTo, load, fromUi, toHost,
     call(cmd: string, args: Record<string, unknown> = {}): Promise<Reply> {
       const id = nextId++;
       const answer = new Promise<Reply>((r) => replies.set(id, r));

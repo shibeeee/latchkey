@@ -235,18 +235,43 @@ async function stopDialogs(): Promise<void> {
   }
 }
 
+// The question a tab shows: its own, or one about a tab the user can't see while this one is in front.
+function questionOn(tabId: number): { ask: string | null; own: boolean; other: boolean } {
+  const about = !prompter.has(tabId) && visitor?.host === tabId ? visitor.about : tabId;
+  return { ask: prompter.siteFor(about), own: approvals.isOwn(about), other: about !== tabId };
+}
+
+const barState = (tabId: number) => ({ until: agentActive.get(tabId) ?? 0, stopped, ...questionOn(tabId) });
+
 const tellBar = (tabId: number): void => {
-  browser.tabs.sendMessage(tabId, { __claudeBar: true, until: agentActive.get(tabId) ?? 0, stopped, ask: prompter.siteFor(tabId), own: approvals.isOwn(tabId) }, { frameId: 0 }).catch(() => {});
+  browser.tabs.sendMessage(tabId, { __claudeBar: true, ...barState(tabId) }, { frameId: 0 }).catch(() => {});
 };
 
 // ---------------- permission ----------------
 // One OK covers a site in a tab the user opened, or a site in all of the tabs Claude opened. See lib/approval.ts.
 let shownPending = new Set<number>();
+let visitor: { host: number; about: number } | null = null;
+let askRun = 0;
+
+// Claude's tabs open in the background, so a question about one is also shown on the tab the user is looking at.
+async function findHost(): Promise<typeof visitor> {
+  const [first] = prompter.pending();
+  if (!first) return null;
+  const [front] = await browser.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
+  if (front?.id === undefined || prompter.has(front.id) || isPrivileged(front.url)) return null;
+  try { await ensureContent(front); } catch { return null; } // the toolbar badge and popup still show it
+  return { host: front.id, about: first.tabId };
+}
 
 async function refreshAsk(): Promise<void> {
+  const run = ++askRun;
+  const host = await findHost();
+  if (run !== askRun) return;
+  visitor = host;
   const now = new Set(prompter.tabs());
-  for (const id of new Set([...shownPending, ...now])) tellBar(id);
-  shownPending = now;
+  const shown = new Set([...now, ...(host ? [host.host] : [])]);
+  for (const id of new Set([...shownPending, ...shown])) tellBar(id);
+  shownPending = shown;
   askShown = new Set([...askShown].filter((id) => now.has(id)));
   let attention = false;
   for (const id of now) {
@@ -272,17 +297,39 @@ function tabInfo(tab: browser.tabs.Tab): Record<string, unknown> {
 const mayUse = (tab: browser.tabs.Tab): boolean => !askBeforeActing || (tab.id !== undefined && approvals.check(tab.id, tab.url));
 
 browser.tabs.onUpdated.addListener((tabId, info) => {
+  if (info.status === "complete" && prompter.pending().length) void refreshAsk(); // a new page has no question on it yet
   if (info.url === undefined) return;
   approvals.onUrl(tabId, info.url);
   prompter.moved(tabId, originOf(info.url));
   if (askBeforeActing && !approvals.check(tabId, info.url)) endActive(tabId);
 });
 
-browser.tabs.onActivated.addListener(() => { if (prompter.pending().length) void refreshAsk(); });
+let lastSwitch: { tabId: number; previousTabId?: number } = { tabId: -1 };
+const newborn = new Map<number, number>(); // a tab that just opened from one of Claude's -> that one
+
+// A page in Claude's background tab opened a new tab, and Firefox switched to it. Puts the user back where they were.
+function stayPut(): void {
+  const { tabId, previousTabId } = lastSwitch;
+  const opener = newborn.get(tabId);
+  if (opener === undefined || previousTabId === undefined || previousTabId === opener) return;
+  newborn.delete(tabId);
+  browser.tabs.update(previousTabId, { active: true }).catch(() => {});
+}
+
+browser.tabs.onActivated.addListener((info) => {
+  lastSwitch = info;
+  stayPut();
+  if (prompter.pending().length) void refreshAsk();
+});
 
 // A pop-up or link opened from one of Claude's tabs is Claude's too, which only means its site is asked about once.
 browser.tabs.onCreated.addListener((tab) => {
-  if (tab.id !== undefined && tab.openerTabId !== undefined && approvals.isOwn(tab.openerTabId)) approvals.own(tab.id);
+  const { id, openerTabId } = tab;
+  if (id === undefined || openerTabId === undefined || !approvals.isOwn(openerTabId)) return;
+  approvals.own(id);
+  newborn.set(id, openerTabId);
+  setTimeout(() => newborn.delete(id), 1000);
+  stayPut(); // Firefox may report the switch before the new tab
 });
 
 // Claude may load pages in its own tabs, and close them, without asking. Everything else on the list needs an OK.
@@ -773,10 +820,16 @@ for (const c of ["read_page", "get_page_text", "find", "click", "type", "key", "
   commands[c] = async (args) => (await content(args.tabId, c, args)).result;
 }
 
+// The log keeps sites, not full addresses, which can hold private details.
+function siteOnly(url: string): string {
+  try { return originOf(webUrlOrThrow(url)) ?? ""; } catch { return /^(back|forward)$/.test(url.trim()) ? url.trim() : ""; }
+}
+
 function summarize(cmd: string, args: CmdArgs, result: unknown): string {
   const a = { ...args };
   if (typeof a.text === "string") a.text = `(${a.text.length} characters)`; // never store what was typed
   delete a._expectHost;
+  if (typeof a.url === "string") a.url = siteOnly(a.url);
   if (Array.isArray(a.files)) a.files = a.files.map((f: { name?: string; size?: number }) => `${f.name} (${f.size} bytes)`); // names and sizes only, never addresses or contents
   let s = JSON.stringify(a);
   if (s === "{}") s = "";
@@ -796,7 +849,7 @@ async function handleRequest(msg: { id: number; cmd: string; args?: CmdArgs }): 
   if (refused) { reply({ ok: false, error: refused }); return; }
   // The tab is looked up once. Later steps use its id, so switching tabs can't redirect the command.
   const t = await resolveTab(args.tabId).catch(() => null);
-  let url = t?.url || "";
+  let url = originOf(t?.url) ?? "";
   const pinned = t?.id !== undefined && !NO_TAB_CMDS.has(cmd) ? { ...args, tabId: t.id } : args;
   const priv = !!t?.incognito;
   if (priv) url = "private window";
@@ -860,9 +913,9 @@ browser.runtime.onMessage.addListener((msg: HookMessage | undefined, sender: bro
     }
     return undefined;
   }
-  if (msg.type === "bar_query") return Promise.resolve({ until: tabId === undefined ? 0 : agentActive.get(tabId) ?? 0, stopped, ask: tabId === undefined ? null : prompter.siteFor(tabId), own: tabId !== undefined && approvals.isOwn(tabId) });
+  if (msg.type === "bar_query") return Promise.resolve(tabId === undefined ? { until: 0, stopped, ask: null } : barState(tabId));
   if (msg.type === "ask_answer") {
-    const id = tabId ?? (typeof msg.tabId === "number" ? msg.tabId : undefined);
+    const id = tabId === undefined ? (typeof msg.tabId === "number" ? msg.tabId : undefined) : !prompter.has(tabId) && visitor?.host === tabId ? visitor.about : tabId;
     if (enabled && id !== undefined && typeof msg.site === "string" && typeof msg.allow === "boolean") prompter.answer(id, msg.site, msg.allow);
     return Promise.resolve(true);
   }
@@ -885,7 +938,8 @@ browser.runtime.onMessage.addListener((msg: HookMessage | undefined, sender: bro
 
 // ---------------- first install: open the setup page ----------------
 browser.runtime.onInstalled.addListener(({ reason }) => {
-  if (reason === "install") browser.tabs.create({ url: browser.runtime.getURL("setup.html") });
+  // Not when the helper already answers: a temporary add-on is installed anew each time Firefox starts.
+  if (reason === "install") setTimeout(() => { if (!connected) browser.tabs.create({ url: browser.runtime.getURL("setup.html") }); }, 4000);
 });
 
 // ---------------- start ----------------
