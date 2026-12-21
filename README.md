@@ -29,7 +29,7 @@ If you'd rather not be asked every time, turn on **Don't ask for sites Claude op
 
 Claude can load pages in its own tabs, and close those tabs, without asking. **Stop** freezes Claude everywhere until you press **Resume**.
 
-![The toolbar popup](docs/popup.png)
+<img src="docs/popup.png" width="330" alt="The toolbar popup: connection status, allowed sites with Revoke, and Stop Claude">
 
 ## Install
 
