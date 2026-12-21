@@ -32,6 +32,8 @@ Needs [Bun](https://bun.sh) and [Node.js](https://nodejs.org) 18 or newer.
 ```
 bun install --ignore-scripts
 bun run check      # typecheck, build, tests, web-ext lint
+# The add-on alone, exactly as packaged (made with Bun 1.5.0 on Windows 11, x64):
+bun run --filter latchkey-addon build    # writes extension/build
 ```
 
 ## Install
