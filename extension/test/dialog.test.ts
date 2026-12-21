@@ -1,9 +1,16 @@
 import test from "node:test";
 import assert from "node:assert";
-import { ACTIVE_WINDOW_MS, decide, dialogLine, isDialogMode } from "../src/lib/dialog";
+import { ACTIVE_WINDOW_MS, decide, dialogLine, isDialogMode, toastLine } from "../src/lib/dialog";
 
 const T0 = 1_000_000;
 const state = (mode: "accept" | "dismiss" | "off", last = T0) => ({ until: last + ACTIVE_WINDOW_MS, mode });
+
+test("the note on the page says what was asked and answered, in plain words", () => {
+  assert.strictEqual(toastLine({ kind: "confirm", message: "Delete this item?", label: "Cancel" }), "The page asked “Delete this item?”. Latchkey answered Cancel.");
+  assert.strictEqual(toastLine({ kind: "alert", message: " Saved ", label: "dismissed" }), "The page said “Saved”. Latchkey closed it.");
+  assert.strictEqual(toastLine({ kind: "alert", message: "", label: "dismissed" }), "The page opened a pop-up. Latchkey closed it.");
+  assert.ok(toastLine({ kind: "alert", message: "x".repeat(500), label: "dismissed" }).length < 140);
+});
 
 test("accept answers OK, default text and dismisses alerts", () => {
   assert.deepStrictEqual(decide(state("accept"), T0 + 1, "confirm"), { value: true, label: "OK" });

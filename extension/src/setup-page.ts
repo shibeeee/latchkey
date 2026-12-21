@@ -25,9 +25,8 @@ async function copyFrom(button: HTMLButtonElement): Promise<void> {
     note = "Copy didn't work. The text is selected: press Ctrl+C (Cmd+C on Mac).";
   }
   $("live").textContent = note;
-  button.textContent = note === "Copied." ? "Copied ✓" : "Press Ctrl+C";
-  button.classList.toggle("done", note === "Copied.");
-  setTimeout(() => { button.textContent = label; button.classList.remove("done"); }, 2500);
+  button.textContent = note === "Copied." ? "Copied" : "Press Ctrl+C";
+  setTimeout(() => { button.textContent = label; }, 2500);
 }
 
 function renderExamples(): void {
@@ -40,25 +39,32 @@ function renderExamples(): void {
     b.type = "button";
     b.textContent = "Copy";
     b.dataset.text = text;
+    b.setAttribute("aria-label", `Copy: ${text}`);
     li.append(q, b);
     $("prompts").append(li);
   }
 }
 
-const WAITING_SUB = "Run the command below in the Latchkey folder. This page updates by itself.";
+const WAITING = { state: "waiting", title: "Waiting for the helper", sub: "Two steps, once. This page updates by itself." } as const;
 
-interface View { state: "waiting" | "paused" | "connected"; title: string; sub: string; err?: string }
+interface View { state: "waiting" | "paused" | "stopped" | "connected"; title: string; sub: string; err?: string }
 
 function view(st: BridgeStatus | null): View {
-  if (!st) return { state: "waiting", title: "Waiting for Claude…", sub: WAITING_SUB };
-  if (!st.enabled) return { state: "paused", title: "Paused", sub: "Latchkey is switched off, so Claude can't reach your browser." };
-  if (st.connected) return { state: "connected", title: "Connected ✓", sub: "The helper is running. Restart Claude if you just installed it, then try one of the ideas below." };
-  return { state: "waiting", title: "Waiting for Claude…", sub: WAITING_SUB, err: st.problem ? HELPER_HINTS[st.problem] : undefined };
+  if (!st) return WAITING;
+  if (!st.enabled) return { state: "paused", title: "Turned off", sub: "Claude can't reach this Firefox." };
+  if (st.stopped) return { state: "stopped", title: "Stopped", sub: "You pressed Stop. Press Resume in the toolbar popup to continue." };
+  if (st.connected) return { state: "connected", title: "Connected", sub: "The helper is running. If you just added it to Claude, restart your Claude app." };
+  if (st.problem === "missing") return { ...WAITING, title: "Set up Latchkey" }; // a first run, not an error
+  return { ...WAITING, err: st.problem ? HELPER_HINTS[st.problem] : undefined };
 }
+
+let shown = "";
 
 async function refreshStatus(): Promise<void> {
   const st: BridgeStatus | null = await browser.runtime.sendMessage({ type: "status" }).catch(() => null);
   const v = view(st);
+  if (JSON.stringify(v) === shown) return; // so screen readers don't hear it every second
+  shown = JSON.stringify(v);
   document.body.dataset.state = v.state;
   $("status-title").textContent = v.title;
   $("status-sub").textContent = v.sub;

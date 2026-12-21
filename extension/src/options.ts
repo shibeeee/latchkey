@@ -1,4 +1,5 @@
-import { $ } from "./setup";
+import { $, type AuditEntry, type BridgeStatus } from "./setup";
+import { originOf, siteName } from "./lib/origin";
 import { DEFAULT_DIALOG_MODE, isDialogMode } from "./lib/dialog";
 
 const isRootOrHome = (f: string): boolean => /^([a-zA-Z]:)?$|^\/(root|home\/[^/]+|Users\/[^/]+)$|^[a-zA-Z]:[\\/]Users[\\/][^\\/]+$/i.test(f);
@@ -31,22 +32,24 @@ function syncEnabled(): void {
 function folderRow(path: string): HTMLLIElement {
   const li = document.createElement("li");
   li.className = "folder";
-  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  for (const [k, v] of Object.entries({ width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) icon.setAttribute(k, v);
-  const shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  shape.setAttribute("d", "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z");
-  icon.append(shape);
   const code = document.createElement("code");
   code.textContent = middleEllipsis(path);
   code.title = path;
   const remove = document.createElement("button");
   remove.type = "button";
-  remove.className = "icon-btn";
+  remove.className = "btn square";
   remove.setAttribute("aria-label", `Remove ${path}`);
   remove.title = "Remove";
-  remove.textContent = "×";
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("class", "icon");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("aria-hidden", "true");
+  const shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  shape.setAttribute("d", "M7 7l10 10M17 7L7 17");
+  icon.append(shape);
+  remove.append(icon);
   remove.addEventListener("click", () => { void save(folders.filter((f) => f !== path)); });
-  li.append(icon, code, remove);
+  li.append(code, remove);
   return li;
 }
 
@@ -136,6 +139,54 @@ browser.storage.onChanged.addListener((changes, area) => {
 const askBox = $<HTMLInputElement>("askBeforeActing");
 browser.storage.local.get("askBeforeActing").then(({ askBeforeActing }) => { askBox.checked = askBeforeActing !== false; });
 askBox.addEventListener("change", () => { browser.storage.local.set({ askBeforeActing: askBox.checked }); });
+
+const connectBox = $<HTMLInputElement>("enabled");
+connectBox.addEventListener("change", () => { browser.storage.local.set({ enabled: connectBox.checked }); });
+
+function connectionText(st: BridgeStatus | null): string {
+  if (!st) return "Not responding.";
+  if (!st.enabled) return "Off. Claude can't reach this Firefox.";
+  if (st.stopped) return "Stopped. Press Resume in the toolbar popup to continue.";
+  if (st.connected) return "Connected.";
+  return st.problem === "missing" ? "The helper isn't installed yet." : "Looking for the helper.";
+}
+
+const DID: Record<string, string> = {
+  tabs_list: "Listed tabs", tab_open: "Opened", tab_select: "Switched to", tab_close: "Closed", navigate: "Loaded", resize_window: "Resized the window", containers_list: "Listed containers",
+  read_page: "Read", get_page_text: "Read", find: "Searched", screenshot: "Took a picture of", zoom: "Took a picture of", read_console_messages: "Read the console of", read_network_requests: "Read the network log of",
+  click: "Clicked on", hover: "Pointed at", drag: "Dragged on", type: "Typed on", key: "Pressed a key on", form_input: "Filled in a field on", scroll: "Scrolled", file_upload: "Attached files on", open_local: "Opened a local file", wait: "Waited",
+};
+const NO_SITE: ReadonlySet<string> = new Set(["tabs_list", "resize_window", "containers_list", "open_local", "wait"]);
+
+function auditItem(e: AuditEntry): HTMLLIElement {
+  const li = document.createElement("li");
+  const time = document.createElement("span");
+  time.textContent = new Date(e.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  // For a page Claude opened or loaded, the log's address is where the user was; the new one is in the arguments.
+  const site = originOf(/^(tab_open|navigate)$/.test(e.cmd) ? /"url":"([^"]+)"/.exec(e.summary)?.[1] ?? e.url : e.url);
+  const where = e.summary === "private window" ? " a private window" : NO_SITE.has(e.cmd) ? "" : site ? ` ${siteName(site)}` : " a page";
+  const what = document.createElement("div");
+  what.textContent = `${DID[e.cmd] ?? e.cmd}${where}${e.summary.startsWith("ERROR") ? " (refused or failed)" : ""}`;
+  li.title = [e.cmd, e.summary, e.url].filter(Boolean).join(" · ");
+  li.append(time, what);
+  return li;
+}
+
+let auditShown = "";
+async function refreshStatus(): Promise<void> {
+  const st: BridgeStatus | null = await browser.runtime.sendMessage({ type: "status" }).catch(() => null);
+  if (st) connectBox.checked = st.enabled;
+  const line = connectionText(st);
+  if ($("connection").textContent !== line) $("connection").textContent = line;
+  const { audit = [] } = (await browser.storage.local.get("audit")) as { audit?: AuditEntry[] };
+  const recent = audit.slice(-20).reverse();
+  if (auditShown === JSON.stringify(recent) && auditShown) return;
+  auditShown = JSON.stringify(recent);
+  $("audit").replaceChildren(...recent.map(auditItem));
+  if (!recent.length) { const li = document.createElement("li"); li.className = "none"; li.textContent = "Nothing yet."; $("audit").append(li); }
+}
+void refreshStatus();
+setInterval(refreshStatus, 1000);
 
 const modeInputs = document.querySelectorAll<HTMLInputElement>("input[name=dialogMode]");
 browser.storage.local.get("dialogMode").then(({ dialogMode }) => {

@@ -13,7 +13,7 @@ Everything stays on your computer. Firefox starts a small helper only for the ad
    node connector/dist/index.js install
    ```
 
-3. Add the MCP server it prints to your Claude app, and restart the app. The add-on's toolbar badge turns green **ON**.
+3. Add the MCP server it prints to your Claude app, and restart the app. The toolbar popup then says **Connected**.
 
 You need [Node.js](https://nodejs.org) 18 or newer. If Firefox is already open, the add-on reconnects to the new helper by itself within a few seconds.
 
@@ -76,7 +76,7 @@ This removes the helper and its Firefox registration, and only its own Claude Co
 ## Troubleshooting
 
 - **`node` isn't found, or it complains about the Node version.** Install Node.js 18 or newer from nodejs.org, then run the install command again.
-- **The badge isn't ON.** Run the install command again, then click the add-on's toolbar icon. Make sure the add-on is enabled. Ask Claude to run `connection_status`; it explains what is missing.
+- **The toolbar icon shows an exclamation mark.** Run the install command again, then open the toolbar popup. Make sure the add-on is enabled. Ask Claude to run `connection_status`; it explains what is missing.
 - **Claude says Firefox isn't connected.** Firefox must be open with the add-on switched on. Claude can be started before or after Firefox.
 - **Claude doesn't list any Firefox tools.** Restart Claude after installing.
 - **Moved Node.js or changed its version.** Run the install command again so the helper points at the new one.

@@ -8,7 +8,7 @@ import { createApprovals } from "./lib/approval";
 import { ACTING_ON_TAB, READING_TAB, createPrompter, refusalFor, siteLabel } from "./lib/ask";
 import { STOPPED_MESSAGE, applyStopAction, isStopAction, stopRefusal } from "./lib/stop";
 import { containerName, pickContainer, type ContainerInfo } from "./lib/containers";
-import { ACTIVE_WINDOW_MS, QUEUE_MAX, MESSAGE_MAX, TOAST_GAP_MS, DEFAULT_DIALOG_MODE, createReportLimiter, dialogLine, isDialogMode, type DialogKind, type DialogMode, type DialogReport } from "./lib/dialog";
+import { ACTIVE_WINDOW_MS, QUEUE_MAX, MESSAGE_MAX, TOAST_GAP_MS, DEFAULT_DIALOG_MODE, createReportLimiter, dialogLine, isDialogMode, toastLine, type DialogKind, type DialogMode, type DialogReport } from "./lib/dialog";
 
 const HOST_NAME = "latchkey_helper";
 const AUDIT_MAX = 300;
@@ -31,15 +31,17 @@ const approvals = createApprovals();
 let askShown = new Set<number>();
 
 // ---------------- badge / status ----------------
+// Nothing is shown while all is well; the title says the state in words, also for screen readers.
 function setBadge(): void {
-  let text: string, color: string;
-  if (!enabled) { text = "OFF"; color = "#808080"; }
-  else if (stopped) { text = "STOP"; color = "#c0392b"; }
-  else if (askAttention) { text = "ASK"; color = "#d97757"; }
-  else if (connected) { text = "ON"; color = "#1a9c3a"; }
-  else { text = "…"; color = "#c98a00"; }
+  const [text, color, title] = !enabled ? ["off", "#66635b", "turned off"]
+    : stopped ? ["■", "#a63a2c", "stopped"]
+    : askAttention ? [String(prompter.pending().length || 1), "#a94f30", "Claude is waiting for your answer"]
+    : connected ? ["", "#66635b", "connected"]
+    : ["!", "#66635b", "not connected"];
   browser.browserAction.setBadgeText({ text });
   browser.browserAction.setBadgeBackgroundColor({ color });
+  browser.browserAction.setBadgeTextColor({ color: "#ffffff" });
+  browser.browserAction.setTitle({ title: `Latchkey: ${title}` });
 }
 
 function currentStatus(): BridgeStatus {
@@ -230,7 +232,7 @@ async function stopDialogs(): Promise<void> {
 }
 
 const tellBar = (tabId: number): void => {
-  browser.tabs.sendMessage(tabId, { __claudeBar: true, until: agentActive.get(tabId) ?? 0, stopped, ask: prompter.siteFor(tabId) }, { frameId: 0 }).catch(() => {});
+  browser.tabs.sendMessage(tabId, { __claudeBar: true, until: agentActive.get(tabId) ?? 0, stopped, ask: prompter.siteFor(tabId), own: approvals.isOwn(tabId) }, { frameId: 0 }).catch(() => {});
 };
 
 // ---------------- permission ----------------
@@ -360,7 +362,7 @@ const sendToast = (tabId: number, text: string): void => {
 
 // At most one toast per TOAST_GAP_MS; the ones in between are folded into a single follow-up.
 function toast(tabId: number, r: DialogReport): void {
-  if (reports.toastNow(tabId, Date.now())) { sendToast(tabId, `Claude answered: ${r.kind} → ${r.label}`); return; }
+  if (reports.toastNow(tabId, Date.now())) { sendToast(tabId, toastLine(r)); return; }
   const waiting = toastPending.get(tabId);
   if (waiting) { waiting.n++; return; }
   const entry = { n: 1 };
@@ -368,7 +370,7 @@ function toast(tabId: number, r: DialogReport): void {
   setTimeout(() => {
     toastPending.delete(tabId);
     reports.toastNow(tabId, Date.now());
-    sendToast(tabId, `Claude answered ${entry.n} more dialog${entry.n > 1 ? "s" : ""}`);
+    sendToast(tabId, `Latchkey answered ${entry.n} more pop-up${entry.n > 1 ? "s" : ""}.`);
   }, TOAST_GAP_MS);
 }
 
@@ -819,7 +821,7 @@ async function handleRequest(msg: { id: number; cmd: string; args?: CmdArgs }): 
 interface HookMessage { type?: string; allow?: unknown; tabId?: unknown; action?: unknown; kind?: unknown; message?: unknown; label?: unknown; site?: unknown }
 
 // tabId is left out when the OK covers a site in all of Claude's own tabs. The title is for the user's eyes only.
-interface PermissionLine { tabId?: number; site: string; title: string }
+interface PermissionLine { tabId?: number; site: string; title: string; own?: boolean }
 
 async function titleOf(id: number): Promise<string> {
   const t = await browser.tabs.get(id).catch(() => null);
@@ -833,7 +835,7 @@ async function permissions(): Promise<{ ask: boolean; allowed: PermissionLine[];
     if (t && approvals.check(id, t.url)) allowed.push({ tabId: id, site, title: await titleOf(id) });
   }
   for (const site of approvals.sites()) allowed.push({ site, title: "" });
-  const pending = await Promise.all(prompter.pending().map(async (q) => ({ tabId: q.tabId, site: siteLabel(q.site), title: await titleOf(q.tabId) })));
+  const pending = await Promise.all(prompter.pending().map(async (q) => ({ tabId: q.tabId, site: siteLabel(q.site), title: await titleOf(q.tabId), own: approvals.isOwn(q.tabId) })));
   return { ask: askBeforeActing, allowed, pending };
 }
 
@@ -849,7 +851,7 @@ browser.runtime.onMessage.addListener((msg: HookMessage | undefined, sender: bro
     }
     return undefined;
   }
-  if (msg.type === "bar_query") return Promise.resolve({ until: tabId === undefined ? 0 : agentActive.get(tabId) ?? 0, stopped, ask: tabId === undefined ? null : prompter.siteFor(tabId) });
+  if (msg.type === "bar_query") return Promise.resolve({ until: tabId === undefined ? 0 : agentActive.get(tabId) ?? 0, stopped, ask: tabId === undefined ? null : prompter.siteFor(tabId), own: tabId !== undefined && approvals.isOwn(tabId) });
   if (msg.type === "ask_answer") {
     const id = tabId ?? (typeof msg.tabId === "number" ? msg.tabId : undefined);
     if (enabled && id !== undefined && typeof msg.site === "string" && typeof msg.allow === "boolean") prompter.answer(id, msg.site, msg.allow);

@@ -8,3 +8,6 @@ export function originOf(url: string | undefined): string | undefined {
     return `${u.protocol}//${u.hostname.toLowerCase().replace(/^www\./, "")}${u.port ? `:${u.port}` : ""}`;
   } catch { return undefined; }
 }
+
+// How a site is shown to the user. An address without encryption keeps its http://.
+export const siteName = (site: string): string => site.replace(/^https:\/\//, "");

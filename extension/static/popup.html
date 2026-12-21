@@ -2,49 +2,32 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<title>Latchkey</title>
 <link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="popup.css">
 </head>
-<body>
-  <section class="hero" id="hero" data-state="waiting">
-    <span class="dot" aria-hidden="true"></span>
-    <div class="hero-text" role="status" aria-live="polite">
-      <strong id="status">Checking…</strong>
-      <span id="detail"></span>
-    </div>
-    <label class="switch" title="Turn Latchkey on or off">
-      <input type="checkbox" id="enabled" aria-label="Latchkey on or off"><span></span>
-    </label>
-  </section>
-  <p id="err" class="err" hidden></p>
-  <div id="stopRow" class="stop-row" hidden>
-    <span>You pressed Stop. Claude's requests are refused.</span>
-    <button class="btn primary" id="resume" type="button">Resume</button>
+<body data-state="waiting">
+  <header class="brand">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.75 12a4.25 4.25 0 1 1-8.5 0a4.25 4.25 0 0 1 8.5 0H21.5v3.75M17 12v2.75"/></svg>Latchkey
+    <button class="btn square" id="opts" type="button" aria-label="Settings" title="Settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M17 7a2 2 0 1 1-4 0a2 2 0 0 1 4 0M11 17a2 2 0 1 1-4 0a2 2 0 0 1 4 0"/></svg></button>
+  </header>
+  <div role="status">
+    <h1><span class="dot" aria-hidden="true"></span><span id="status">Connecting</span></h1>
+    <p id="detail"></p>
   </div>
+  <button class="btn main wide" id="action" type="button" hidden></button>
 
-  <section id="permBox" aria-labelledby="permTitle">
-    <h2 id="permTitle">Sites Claude may use</h2>
-    <ul id="pending" class="tabs"></ul>
-    <ul id="allowed" class="tabs"></ul>
-    <p id="permEmpty" class="empty-note">None. Claude asks before it reads or acts on a site.</p>
+  <section id="pendingBox" aria-labelledby="pendingTitle" hidden>
+    <h2 id="pendingTitle">Waiting for you</h2>
+    <ul id="pending"></ul>
+  </section>
+  <section id="allowedBox" aria-labelledby="allowedTitle" hidden>
+    <h2 id="allowedTitle">Allowed now</h2>
+    <ul id="allowed"></ul>
+    <p id="allowedNote"></p>
   </section>
 
-  <div class="actions">
-    <a class="btn primary" id="setup" href="setup.html" target="_blank">Setup &amp; help</a>
-    <button class="btn" id="copy" type="button">Copy install command</button>
-  </div>
-  <div class="msg" id="copied" role="status"></div>
-
-  <div class="row">
-    <label class="switch small" title="Let Claude open files from the folders you approved in Advanced settings">
-      <input type="checkbox" id="localEnabled" aria-labelledby="localLabel"><span></span>
-    </label>
-    <span id="localLabel">Local folders <small id="localInfo"></small></span>
-    <a href="#" id="opts">Advanced</a>
-  </div>
-
-  <h2 id="auditTitle">Recent actions</h2>
-  <ol id="audit"></ol>
+  <button class="btn wide" id="stop" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>Stop Claude</button>
   <script src="popup.js"></script>
 </body>
 </html>

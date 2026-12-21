@@ -30,6 +30,14 @@ export interface DialogReport { kind: DialogKind; message: string; label: string
 
 export const dialogLine = (r: DialogReport): string => `Dialog: ${r.kind}(${JSON.stringify(r.message)}) → ${r.label}`;
 
+const SHORT = 80;
+// For the note the user sees on the page.
+export function toastLine({ kind, message, label }: DialogReport): string {
+  const m = message.trim().length > SHORT ? `${message.trim().slice(0, SHORT)}…` : message.trim();
+  const said = m ? (kind === "alert" ? `The page said “${m}”. ` : `The page asked “${m}”. `) : "The page opened a pop-up. ";
+  return said + (kind === "alert" ? "Latchkey closed it." : `Latchkey answered ${label}.`);
+}
+
 // Bounds what a page that fires dialogs in a loop can make the add-on report or show.
 export function createReportLimiter(cap = REPORT_CAP, gapMs = TOAST_GAP_MS) {
   const counts = new Map<number, number>();

@@ -4,66 +4,57 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Set up Latchkey</title>
+<link rel="icon" href="icons/icon.svg">
 <link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="setup.css">
 </head>
 <body data-state="waiting">
 <main>
   <header class="top">
-    <img src="icons/icon-128.png" width="40" height="40" alt="">
-    <span class="name">Latchkey</span>
-    <a class="quiet" href="options.html">Advanced settings</a>
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.75 12a4.25 4.25 0 1 1-8.5 0a4.25 4.25 0 0 1 8.5 0H21.5v3.75M17 12v2.75"/></svg>Latchkey <span class="tag">Unofficial</span>
+    <a href="options.html">Settings</a>
   </header>
 
-  <section class="status" aria-labelledby="status-title">
-    <div class="link" aria-hidden="true">
-      <div class="node"><img src="icons/icon-96.png" width="44" height="44" alt=""></div>
-      <div class="wire"></div>
-      <div class="node claude"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 6 5-6 5"/><path d="M13 18h6"/></svg></div>
-    </div>
-    <div class="status-text" role="status" aria-live="polite">
-      <h1 id="status-title">Waiting for Claude…</h1>
-      <p id="status-sub">Run the command below in the Latchkey folder. This page updates by itself.</p>
-      <p id="status-err" class="err" hidden></p>
-      <button id="resume" class="btn primary" type="button" hidden>Turn Latchkey on</button>
-    </div>
+  <div class="status" role="status">
+    <h1><span class="dot" aria-hidden="true"></span><span id="status-title">Waiting for the helper</span></h1>
+    <p id="status-sub"></p>
+    <p id="status-err" class="err" hidden></p>
+    <button id="resume" class="btn main" type="button" hidden>Turn on</button>
+  </div>
+
+  <section id="connect" aria-label="Set up">
+    <ol class="steps">
+      <li><h2>Install the helper</h2><p>Open a terminal in the Latchkey folder and run:</p>
+        <pre tabindex="0" data-show="command"></pre><button class="btn main" type="button" data-build="command">Copy command</button></li>
+      <li><h2>Add it to Claude</h2><p>The command prints a line for Claude Code and settings for other apps. Use the one for your app, then restart it.</p></li>
+    </ol>
   </section>
 
-  <section class="card" id="connect" aria-labelledby="connect-title">
-    <h2 id="connect-title">Run this in a terminal</h2>
-    <p>Open the terminal in the Latchkey folder, paste it and press Enter. Then add the MCP server it prints to your Claude app, and restart the app.</p>
-    <div class="snippet"><pre class="term" tabindex="0" data-show="command"></pre><button class="btn primary big" type="button" data-build="command">Copy command</button></div>
-    <h3>Or paste this into Claude Code:</h3>
-    <div class="snippet"><pre class="term" tabindex="0" data-show="prompt"></pre><button class="btn" type="button" data-build="prompt">Copy message</button></div>
-    <p class="tiny">Needs Node.js 18 or newer (<a href="https://nodejs.org" target="_blank" rel="noopener noreferrer">free download</a>).</p>
-  </section>
-
-  <section class="try" id="try" aria-labelledby="try-title" hidden>
+  <section id="try" aria-labelledby="try-title" hidden>
     <h2 id="try-title">Try asking Claude</h2>
-    <p>Copy one, paste it into Claude and watch your browser.</p>
-    <ul class="prompts" id="prompts"></ul>
-    <button id="another" class="linkbtn" type="button" aria-controls="other">Connect another app</button>
+    <ul id="prompts"></ul>
+    <button id="another" class="btn text" type="button" aria-controls="other">Connect another app</button>
   </section>
 
-  <details class="more" id="other">
+  <details id="other">
     <summary>Other ways to connect</summary>
-    <p>For Claude Desktop and other apps, run the install command above. It prints the exact settings to paste into the app, using paths on this computer.</p>
-    <p class="muted">In Claude Desktop: Settings → Developer → Edit Config. Add what the command prints, then restart the app.</p>
+    <p>In Claude Desktop, open Settings, Developer, Edit Config. Add what the install command prints, then restart the app.</p>
+    <p>Or paste this into Claude Code and let it do the setup:</p>
+    <div><pre tabindex="0" data-show="prompt"></pre><button class="btn" type="button" data-build="prompt">Copy message</button></div>
   </details>
-
-  <details class="more help">
+  <details>
     <summary>Something not working?</summary>
     <ul>
-      <li>Toolbar icon doesn't say ON: run the install command again in a terminal (not in Firefox), then click the toolbar icon.</li>
-      <li>"node" not found: install <a href="https://nodejs.org" target="_blank" rel="noopener noreferrer">Node.js</a>, then reopen your terminal and run the command again.</li>
-      <li>Claude doesn't show Firefox tools: restart Claude Code after installing.</li>
-      <li>Moved or updated Node.js, or switched Firefox to a new profile or install: run the command again.</li>
+      <li>The toolbar icon shows an exclamation mark: run the install command again in a terminal, then open the toolbar popup.</li>
+      <li>"node" isn't found: install <a href="https://nodejs.org" target="_blank" rel="noopener noreferrer">Node.js</a> 18 or newer, reopen the terminal and run the command again.</li>
+      <li>Claude doesn't show Latchkey's tools: restart your Claude app.</li>
+      <li>You moved or updated Node.js: run the install command again.</li>
     </ul>
   </details>
 
-  <footer>Unofficial. A personal fork of Claude for Firefox by d7om, not affiliated with Anthropic or Mozilla. Everything stays on your computer.</footer>
+  <footer>Unofficial personal fork of Claude for Firefox by d7om. Not made or endorsed by Anthropic or Mozilla. Everything stays on your computer except what Claude reads, which goes to your Claude app.</footer>
 </main>
-<div id="live" class="sr" role="status" aria-live="polite"></div>
+<div id="live" class="sr" role="status"></div>
 <script src="setup-page.js"></script>
 </body>
 </html>

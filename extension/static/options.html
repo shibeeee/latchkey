@@ -3,72 +3,85 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Advanced settings</title>
+<title>Latchkey settings</title>
+<link rel="icon" href="icons/icon.svg">
 <link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="options.css">
 </head>
 <body>
 <main>
-  <h1>Advanced settings</h1>
-  <p class="lead">Most people never need this page. To install the helper or fix a connection, open <a href="setup.html" target="_blank">Setup &amp; help</a>.</p>
+  <h1>Latchkey settings <span class="tag">Unofficial</span></h1>
+  <p class="lead">Decide what Claude can do in this Firefox.</p>
 
-  <section class="card" aria-labelledby="folders-title">
-    <h2 id="folders-title">Local folders</h2>
-    <p class="sub">Let Claude open pages from folders you approve, like a site you built.</p>
-    <label class="setting">
-      <span class="text"><b>Open files from my folders</b><small>Only you can change this list.</small></span>
-      <span class="switch"><input type="checkbox" id="localEnabled"><span></span></span>
-    </label>
-    <div class="folders" id="foldersBox">
-      <ul class="folder-list" id="folderList" aria-label="Approved folders"></ul>
-      <p class="empty" id="folderEmpty">No folders yet.</p>
-      <div class="add">
-        <div class="add-row">
-          <button class="btn" id="addOpen" type="button" aria-expanded="false" aria-controls="addForm">+ Add folder</button>
-          <span class="saved" id="saved" role="status"></span>
-        </div>
-        <form class="add-form" id="addForm" novalidate hidden>
-          <div class="inline">
-            <input type="text" id="folderInput" spellcheck="false" autocomplete="off" placeholder="Paste a full folder path, e.g. /home/you/site" aria-label="Folder path" aria-describedby="fieldMsg">
-            <button class="btn primary" type="submit">Add</button>
-            <button class="btn" id="addCancel" type="button">Cancel</button>
-          </div>
-          <p class="field-msg" id="fieldMsg" role="alert"></p>
-        </form>
-      </div>
-      <p class="hint">Firefox can't browse for folders, so paste the path. Only add folders you trust.</p>
-    </div>
-    <div class="nest">
-      <label class="setting" id="uploadsRow">
-        <span class="text"><b>Allow uploads from these folders</b><small>Claude can attach files from them to forms on sites you have open.</small></span>
-        <span class="switch"><input type="checkbox" id="uploadsEnabled"><span></span></span>
+  <section aria-labelledby="connection-title">
+    <h2 id="connection-title">Connection</h2>
+    <div>
+      <label class="set">
+        <span class="label"><b>Let Claude connect</b><small id="connection" role="status"></small></span>
+        <span class="switch"><input type="checkbox" id="enabled"><span></span></span>
       </label>
-      <p class="hint" id="uploadsHint" hidden>Turn on local folders first.</p>
-      <details class="learn">
-        <summary>Learn more</summary>
-        <p>Off by default. Claude is told to ask before uploading, but only turn this on if you are comfortable with it.</p>
-      </details>
+      <p class="after"><a class="btn" href="setup.html">Open setup</a></p>
     </div>
   </section>
 
-  <section class="card" aria-labelledby="ask-title">
+  <section aria-labelledby="ask-title">
     <h2 id="ask-title">Permission</h2>
-    <label class="setting">
-      <span class="text"><b>Ask before Claude reads or acts on a site</b><small>One OK covers both. In a tab you opened, it ends when the tab moves to another site. In tabs Claude opens, it covers the site until Firefox closes. Switched off, Claude can read and act in every tab.</small></span>
+    <label class="set">
+      <span class="label"><b>Ask before Claude reads or acts on a site</b><small>One OK covers both. In your tabs it ends when the tab moves to another site. In tabs Claude opens it covers the site until Firefox closes. When this is off, Claude can read and act in every tab.</small></span>
       <span class="switch"><input type="checkbox" id="askBeforeActing"><span></span></span>
     </label>
   </section>
 
-  <section class="card" aria-labelledby="dialogs-title">
-    <h2 id="dialogs-title">Pop-up dialogs</h2>
-    <p class="sub">Pages sometimes ask a question in a pop-up. Within 2 minutes of Claude acting in a tab, it can be answered for Claude, who is told the answer, and you see a note on the page.</p>
-    <div class="choices" role="radiogroup" aria-labelledby="dialogs-title">
-      <label class="choice"><input type="radio" name="dialogMode" value="dismiss"><span class="text"><b>Answer Cancel<span class="tag">Recommended</span></b><small>Says no and stays put. OK-only messages are just closed.</small></span></label>
-      <label class="choice"><input type="radio" name="dialogMode" value="accept"><span class="text"><b>Answer OK</b><small>Confirms and continues, so "Delete this item?" becomes yes.</small></span></label>
-      <label class="choice"><input type="radio" name="dialogMode" value="off"><span class="text"><b>Show them to me</b><small>Claude waits until you answer.</small></span></label>
+  <section aria-labelledby="dialogs-title">
+    <h2 id="dialogs-title">Page pop-ups</h2>
+    <div role="radiogroup" aria-labelledby="dialogs-title" aria-describedby="dialogs-note">
+      <p class="note" id="dialogs-note">When a page asks a question within 2 minutes of Claude acting in that tab:</p>
+      <label class="choice"><input type="radio" name="dialogMode" value="dismiss"><span><b>Answer Cancel</b><small>The safe choice. Messages with only OK are closed.</small></span></label>
+      <label class="choice"><input type="radio" name="dialogMode" value="accept"><span><b>Answer OK</b><small>“Delete this item?” becomes yes.</small></span></label>
+      <label class="choice"><input type="radio" name="dialogMode" value="off"><span><b>Show them to me</b><small>Claude waits for your answer.</small></span></label>
     </div>
   </section>
-  <p class="lead">Latchkey is unofficial: a personal fork of Claude for Firefox by d7om, not affiliated with Anthropic or Mozilla.</p>
+
+  <section aria-labelledby="folders-title">
+    <h2 id="folders-title">Local folders</h2>
+    <div>
+      <label class="set">
+        <span class="label"><b>Open files from my folders</b><small>Only the folders you add here, such as a site you built.</small></span>
+        <span class="switch"><input type="checkbox" id="localEnabled"><span></span></span>
+      </label>
+      <div class="after" id="foldersBox">
+        <ul id="folderList" aria-label="Approved folders"></ul>
+        <p class="note" id="folderEmpty">No folders yet.</p>
+        <div class="add-row after">
+          <button class="btn" id="addOpen" type="button" aria-expanded="false" aria-controls="addForm">Add folder</button>
+          <span class="muted" id="saved" role="status"></span>
+        </div>
+        <form class="after" id="addForm" novalidate hidden>
+          <div class="inline">
+            <input type="text" id="folderInput" spellcheck="false" autocomplete="off" placeholder="Paste a full folder path" aria-label="Folder path" aria-describedby="fieldMsg">
+            <button class="btn main" type="submit">Add</button>
+            <button class="btn" id="addCancel" type="button">Cancel</button>
+          </div>
+          <p class="field-msg" id="fieldMsg" role="alert"></p>
+          <p class="note">Firefox can't browse for folders, so paste the path. Only add folders you trust.</p>
+        </form>
+      </div>
+      <label class="set after" id="uploadsRow">
+        <span class="label"><b>Allow Claude to upload files from these folders</b><small>Claude can attach them to forms on websites. It's told to ask you first.</small><small id="uploadsHint" hidden>Turn on local folders first.</small></span>
+        <span class="switch"><input type="checkbox" id="uploadsEnabled"><span></span></span>
+      </label>
+    </div>
+  </section>
+
+  <section aria-labelledby="audit-title">
+    <h2 id="audit-title">Recent actions</h2>
+    <ol id="audit"></ol>
+  </section>
+
+  <section aria-labelledby="about-title">
+    <h2 id="about-title">About</h2>
+    <p class="muted">Latchkey is an unofficial personal fork of Claude for Firefox by d7om. It isn't made or endorsed by Anthropic or Mozilla.</p>
+  </section>
 </main>
 <script src="options.js"></script>
 </body>

@@ -1,94 +1,104 @@
-import { $, HELPER_HINTS, INSTALL_COMMAND, type AuditEntry, type BridgeStatus } from "./setup";
+import { $, type BridgeStatus } from "./setup";
+import { siteName } from "./lib/origin";
 
-function showStatus(st: BridgeStatus | null): void {
-  const hero = $("hero");
-  if (!st) { hero.dataset.state = "off"; $("status").textContent = "Not responding"; $("detail").textContent = ""; return; }
-  $<HTMLInputElement>("enabled").checked = st.enabled;
-  if (!st.enabled) { hero.dataset.state = "off"; $("status").textContent = "Paused"; $("detail").textContent = "Switch on to let Claude in"; }
-  else if (st.connected) { hero.dataset.state = "connected"; $("status").textContent = "Connected"; $("detail").textContent = "Claude can use this Firefox"; }
-  else { hero.dataset.state = "waiting"; $("status").textContent = "Not connected"; $("detail").textContent = "Open Setup & help to install the helper"; }
-  $("stopRow").hidden = !(st.enabled && st.stopped);
-  if (st.enabled && st.stopped) { hero.dataset.state = "stopped"; $("status").textContent = "Stopped"; $("detail").textContent = "Claude is paused until you resume"; }
-  const err = st.enabled && !st.connected && st.problem ? HELPER_HINTS[st.problem] : "";
-  $("err").textContent = err;
-  $("err").hidden = !err;
+interface Line { tabId?: number; site: string; title: string; own?: boolean }
+interface Permissions { ask: boolean; allowed: Line[]; pending: Line[] }
+interface View { state: "connected" | "stopped" | "waiting"; title: string; detail: string; action?: "Resume" | "Turn on" | "Open setup" }
+
+function view(st: BridgeStatus | null, ask: boolean): View {
+  if (!st) return { state: "waiting", title: "Not responding", detail: "Close this and open it again. If that doesn't help, restart Firefox." };
+  if (!st.enabled) return { state: "waiting", title: "Turned off", detail: "Claude can't reach this Firefox.", action: "Turn on" };
+  if (st.stopped) return { state: "stopped", title: "Stopped", detail: "Claude can't do anything until you resume.", action: "Resume" };
+  if (st.connected) return { state: "connected", title: "Connected", detail: ask ? "Claude asks before it uses a site." : "Claude can use every tab without asking." };
+  if (st.problem === "missing") return { state: "waiting", title: "Helper not found", detail: "Firefox can't find the helper on this computer.", action: "Open setup" };
+  if (st.problem) return { state: "waiting", title: "Helper stopped", detail: "The helper closed unexpectedly. Installing it again usually fixes this.", action: "Open setup" };
+  return { state: "waiting", title: "Connecting", detail: "Looking for the helper on this computer." };
 }
 
-function auditItem(e: AuditEntry): HTMLLIElement {
+// Only touches the page when something changed, so screen readers don't repeat it and keyboard focus stays put.
+const drawn = new Map<string, string>();
+function changed(id: string, value: unknown): boolean {
+  const key = JSON.stringify(value);
+  if (drawn.get(id) === key) return false;
+  drawn.set(id, key);
+  return true;
+}
+
+function button(label: string, name: string, cls: string, msg: object): HTMLButtonElement {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = cls; b.textContent = label;
+  b.setAttribute("aria-label", name);
+  b.addEventListener("click", async (e) => {
+    if (!e.isTrusted) return;
+    await browser.runtime.sendMessage(msg).catch(() => {});
+    refresh();
+  });
+  return b;
+}
+
+function text(tag: string, value: string): HTMLElement {
+  const el = document.createElement(tag);
+  el.textContent = value;
+  return el;
+}
+
+function pendingItem(q: Line): HTMLLIElement {
   const li = document.createElement("li");
-  const t = document.createElement("span"); t.className = "t"; t.textContent = `${new Date(e.time).toLocaleTimeString()} `;
-  const c = document.createElement("span"); c.className = "c"; c.textContent = `${e.cmd} `;
-  const s = document.createElement("span"); s.textContent = (e.summary || "") + (e.url ? `  @ ${e.url}` : "");
-  li.append(t, c, s);
+  const where = q.own ? "in the tabs it opened" : q.title ? `in your tab “${q.title}”` : "in your tab";
+  const pair = document.createElement("div"); pair.className = "pair";
+  const answer = (allow: boolean): object => ({ type: "ask_answer", tabId: q.tabId, site: q.site, allow });
+  pair.append(button("Don't allow", `Don't allow ${siteName(q.site)}`, "btn", answer(false)), button("Allow", `Allow ${siteName(q.site)}`, "btn main", answer(true)));
+  li.append(text("b", siteName(q.site)), text("p", `Claude wants to read and act on this site ${where}.`), pair);
   return li;
 }
 
-interface TabLine { tabId?: number; title: string; site: string }
-interface Permissions { ask: boolean; allowed: TabLine[]; pending: TabLine[] }
-
-function tabItem(t: TabLine, buttons: [string, string, boolean][]): HTMLLIElement {
+function allowedItem(a: Line): HTMLLIElement {
   const li = document.createElement("li");
-  const what = document.createElement("div"); what.className = "what";
-  const title = document.createElement("b"); title.textContent = t.site.replace(/^https?:\/\//, "");
-  const host = document.createElement("span"); host.textContent = t.tabId === undefined ? "In tabs Claude opened" : t.title || "Your tab";
-  what.append(title, host);
-  li.append(what);
-  for (const [label, type, allow] of buttons) {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "btn"; b.textContent = label;
-    b.addEventListener("click", async (e) => {
-      if (!e.isTrusted) return;
-      await browser.runtime.sendMessage({ type, tabId: t.tabId, site: t.site, allow }).catch(() => {});
-      refresh();
-    });
-    li.append(b);
-  }
+  const what = document.createElement("div");
+  what.append(text("b", siteName(a.site)), text("small", a.tabId === undefined ? "All tabs Claude opened" : a.title ? `Your tab “${a.title}”` : "Your tab"));
+  li.append(what, button("Revoke", `Revoke ${siteName(a.site)}`, "btn text", { type: "revoke", tabId: a.tabId, site: a.site }));
   return li;
-}
-
-function showPermissions(p: Permissions | null): void {
-  const on = !!p && p.ask;
-  $("permBox").hidden = !on;
-  if (!p || !on) return;
-  $("pending").replaceChildren(...p.pending.map((t) => tabItem(t, [["Allow", "ask_answer", true], ["Don't allow", "ask_answer", false]])));
-  $("allowed").replaceChildren(...p.allowed.map((t) => tabItem(t, [["Revoke", "revoke", false]])));
-  $("permEmpty").hidden = p.pending.length + p.allowed.length > 0;
 }
 
 async function refresh(): Promise<void> {
-  showStatus(await browser.runtime.sendMessage({ type: "status" }).catch(() => null));
-  showPermissions(await browser.runtime.sendMessage({ type: "permissions" }).catch(() => null));
-
-  const { localEnabled = false, localFolders = [], audit = [] } =
-    (await browser.storage.local.get(["localEnabled", "localFolders", "audit"])) as { localEnabled?: boolean; localFolders?: string[]; audit?: AuditEntry[] };
-  $<HTMLInputElement>("localEnabled").checked = !!localEnabled;
-  $("localInfo").textContent = localFolders.length ? `${localFolders.length} approved` : "none approved yet";
-
-  const ol = $("audit");
-  ol.replaceChildren(...audit.slice(-20).reverse().map(auditItem));
-  if (!audit.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = "No actions yet."; ol.append(li); }
+  const st: BridgeStatus | null = await browser.runtime.sendMessage({ type: "status" }).catch(() => null);
+  const p: Permissions | null = await browser.runtime.sendMessage({ type: "permissions" }).catch(() => null);
+  const v = view(st, p?.ask !== false);
+  if (changed("view", v)) {
+    document.body.dataset.state = v.state;
+    $("status").textContent = v.title;
+    $("detail").textContent = v.detail;
+    $("action").textContent = v.action ?? "";
+    $("action").hidden = !v.action;
+    $("stop").hidden = v.state !== "connected";
+  }
+  const on = !!p?.ask && !!st?.enabled && (st.connected || st.stopped);
+  $("pendingBox").hidden = !on || !p.pending.length;
+  $("allowedBox").hidden = !on;
+  if (!on) return;
+  if (changed("pending", p.pending)) $("pending").replaceChildren(...p.pending.map(pendingItem));
+  if (changed("allowed", p.allowed)) $("allowed").replaceChildren(...p.allowed.map(allowedItem));
+  $("allowedNote").textContent = p.allowed.length ? "" : "No sites yet.";
 }
 
-$("enabled").addEventListener("change", async (ev) => {
-  await browser.storage.local.set({ enabled: (ev.target as HTMLInputElement).checked });
-  setTimeout(refresh, 300);
-});
-$("localEnabled").addEventListener("change", async (ev) => {
-  await browser.storage.local.set({ localEnabled: (ev.target as HTMLInputElement).checked });
-  setTimeout(refresh, 200);
-});
-$("resume").addEventListener("click", async (e) => {
+const control = (action: "stop" | "resume") => browser.runtime.sendMessage({ type: "control", action }).catch(() => {});
+
+$("stop").addEventListener("click", async (e) => {
   if (!e.isTrusted) return;
-  showStatus(await browser.runtime.sendMessage({ type: "control", action: "resume" }).catch(() => null));
+  await control("stop");
+  await refresh();
+  $("action").focus();
 });
-$("copy").addEventListener("click", async () => {
-  let note: string;
-  try { await navigator.clipboard.writeText(INSTALL_COMMAND); note = "Copied. Paste it into a terminal."; }
-  catch { note = "Copy failed. Use Setup & help."; }
-  $("copied").textContent = note;
-  setTimeout(() => { $("copied").textContent = ""; }, 3000);
+$("action").addEventListener("click", async (e) => {
+  if (!e.isTrusted) return;
+  switch ($("action").textContent) {
+    case "Resume": await control("resume"); break;
+    case "Turn on": await browser.storage.local.set({ enabled: true }); break;
+    default: await browser.tabs.create({ url: browser.runtime.getURL("setup.html") }); window.close(); return;
+  }
+  refresh();
 });
-$("opts").addEventListener("click", (e) => { e.preventDefault(); browser.runtime.openOptionsPage(); window.close(); });
+$("opts").addEventListener("click", () => { browser.runtime.openOptionsPage(); window.close(); });
 
 browser.runtime.sendMessage({ type: "retry" }).catch(() => {});
 refresh();

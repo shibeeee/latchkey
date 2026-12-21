@@ -4,7 +4,7 @@ export const INSTALL_PROMPT = `Install the Latchkey helper for me: in the Latchk
 export type HostProblem = "" | "missing" | "lost" | "failed";
 
 export const HELPER_HINTS: Record<Exclude<HostProblem, "">, string> = {
-  missing: "The helper isn't installed yet. Run the install command below.",
+  missing: "The helper isn't installed yet.",
   lost: "Firefox lost the helper. Run the install command again.",
   failed: "The helper stopped right away. Run the install command again.",
 };
