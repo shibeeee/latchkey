@@ -2,6 +2,11 @@
 
 Lets Claude use your own Firefox, one approved site at a time.
 
+<a href="https://github.com/shibeeee/latchkey/releases/download/v1.9.0/latchkey-1.9.0.xpi"><img src="docs/get-addon.svg" alt="1. Get the add-on"></a>&nbsp;
+<a href="https://github.com/shibeeee/latchkey/releases/download/v1.9.0/latchkey-helper-1.9.0.zip"><img src="docs/get-helper.svg" alt="2. Get the helper"></a>
+
+You need both. Then follow the [install steps](#install). The listing in Mozilla's add-on store is waiting for review.
+
 **Unofficial.** Latchkey is a personal, hardened fork of [Claude for Firefox](https://github.com/d7omdev/claude-for-firefox) by d7om (version 1.9.0, commit `e805a02`). It isn't affiliated with or endorsed by Anthropic, Mozilla or the original author. It's shared as is, with no promise of support.
 
 ![Latchkey asking before Claude uses a site](docs/ask.png)
@@ -35,7 +40,7 @@ Claude can load pages in its own tabs, and close those tabs, without asking. **S
 
 You need Firefox 140 or newer, [Node.js](https://nodejs.org) 18 or newer, and a Claude app that runs MCP servers on your computer, such as Claude Desktop or Claude Code.
 
-1. Download the [add-on](downloads/latchkey-1.9.0.xpi?raw=true) (signed by Mozilla) and the [helper](downloads/latchkey-helper-1.9.0.zip?raw=true).
+1. Download the [add-on](https://github.com/shibeeee/latchkey/releases/download/v1.9.0/latchkey-1.9.0.xpi) (signed by Mozilla) and the [helper](https://github.com/shibeeee/latchkey/releases/download/v1.9.0/latchkey-helper-1.9.0.zip). All versions are under [Releases](https://github.com/shibeeee/latchkey/releases).
 2. Open the downloaded `latchkey-1.9.0.xpi` in Firefox and choose **Add**.
 3. Unzip the helper, open a terminal in that folder and run `node connector/dist/index.js install`. It lists what it set up.
 4. Add the `latchkey` MCP server to your Claude app, using the command or settings that step 3 prints. On macOS and Linux it's added to Claude Code for you.
