@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Latchkey",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Lets Claude (Claude Code and other MCP clients) control this browser through a small local helper, with a visible agent cursor. Unofficial fork; not affiliated with Anthropic or Mozilla.",
   "browser_specific_settings": {
     "gecko": {

@@ -15,6 +15,12 @@ test("setup text never sends the user to npm, where the original lives", () => {
   for (const f of [...FILES, "README.md", "connector/README.md"]) expect(read(f).match(/\bnpx\b/g), f).toBeNull();
 });
 
+test("setup says where to get the helper, for people who only have the add-on", () => {
+  const home = "https://github.com/shibeeee/latchkey#install";
+  expect(read("extension/static/setup.html")).toContain(`href="${home}"`);
+  expect(read("extension/src/setup.ts")).toContain(home);
+});
+
 test("the add-on and the helper agree on their names", () => {
   const config = read("connector/src/lib/config.ts");
   const manifest = JSON.parse(read("extension/static/manifest.json")) as { name: string; browser_specific_settings: { gecko: { id: string } } };

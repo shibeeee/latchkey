@@ -1,5 +1,5 @@
 export const INSTALL_COMMAND = "node connector/dist/index.js install";
-export const INSTALL_PROMPT = `Install the Latchkey helper for me: in the Latchkey folder, run ${INSTALL_COMMAND}, add the MCP server it prints, then tell me to restart you.`;
+export const INSTALL_PROMPT = `Install the Latchkey helper for me: download it from https://github.com/shibeeee/latchkey#install, unzip it, and in that folder run ${INSTALL_COMMAND}, add the MCP server it prints, then tell me to restart you.`;
 
 export type HostProblem = "" | "missing" | "lost" | "failed";
 
