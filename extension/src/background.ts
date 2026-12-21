@@ -682,8 +682,10 @@ const commands: Record<string, Command> = {
     const store = box ? { cookieStoreId: box.cookieStoreId } : {};
     if (autoAllowOpened) approvals.opened(safe);
     let t: browser.tabs.Tab;
-    const behind = front !== true && new_window !== true; // the user keeps the tab they are on
-    if (new_window === true) {
+    const { allowWindows = false } = (await browser.storage.local.get("allowWindows")) as { allowWindows?: boolean };
+    const inWindow = new_window === true && allowWindows === true;
+    const behind = front !== true && !inWindow; // the user keeps the tab they are on
+    if (inWindow) {
       // titlePreface goes before the page title, so window managers can match the window (e.g. a Hyprland windowrule on title).
       const win = await browser.windows.create({ url: safe, focused: true, ...store, ...(preface ? { titlePreface: preface } : {}) });
       // The new tab is the window's active one. Not tabs[0]: browsers that sync tabs across windows (Zen) put the user's
@@ -703,10 +705,10 @@ const commands: Record<string, Command> = {
     const now = await browser.tabs.get(id);
     if (mayUse(now)) markActive(id);
     const boxName = box ? containerName(await containers(), now.cookieStoreId) : undefined;
-    const notes = [...(behind ? ["opened in the background; pass this tabId to later calls"] : []), ...(timedOut ? ["load not complete after 15 s"] : [])];
+    const notes = [...(new_window === true && !inWindow ? ["new windows are switched off in the add-on's Options, so this is a tab"] : []), ...(behind ? ["opened in the background; pass this tabId to later calls"] : []), ...(timedOut ? ["load not complete after 15 s"] : [])];
     return {
       tabId: id, ...tabInfo(now), windowId: now.windowId,
-      ...(boxName ? { container: boxName } : {}), ...(new_window === true ? { newWindow: true } : {}),
+      ...(boxName ? { container: boxName } : {}), ...(inWindow ? { newWindow: true } : {}),
       ...(notes.length ? { note: notes.join("; ") } : {}),
     };
   },

@@ -38,6 +38,19 @@ test("a tab opened from Claude's background tab doesn't take the user away; from
   }
 });
 
+test("asking for a new window gives a background tab, unless the user allows windows", async () => {
+  const b = await startBackground();
+  const mine = b.addTab("https://mine.test/", { active: true });
+  const r = (await b.call("tab_open", { url: "https://a.test/", new_window: true, window_title: "[Claude] " })).result as { tabId: number; windowId: number; newWindow?: boolean; note?: string };
+  expect(r).toMatchObject({ windowId: mine.windowId, note: expect.stringContaining("new windows are switched off") });
+  expect(r.newWindow).toBeUndefined();
+  expect(b.tabs.get(mine.id)!.active).toBe(true);
+
+  const w = await startBackground({ allowWindows: true });
+  w.addTab("https://mine.test/", { active: true });
+  expect((await w.call("tab_open", { url: "https://a.test/", new_window: true })).result).toMatchObject({ windowId: 2, newWindow: true });
+});
+
 test("reading, acting and capturing in a background tab leave the user's tab in front", async () => {
   const b = await startBackground({ askBeforeActing: false });
   const mine = b.addTab("https://mine.test/", { active: true });

@@ -150,6 +150,14 @@ browser.storage.local.get(["askBeforeActing", "autoAllowOpened"]).then(({ askBef
 askBox.addEventListener("change", () => { browser.storage.local.set({ askBeforeActing: askBox.checked }); syncAsk(); });
 autoBox.addEventListener("change", () => { browser.storage.local.set({ autoAllowOpened: autoBox.checked }); });
 
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.autoAllowOpened) autoBox.checked = changes.autoAllowOpened.newValue === true;
+});
+
+const windowsBox = $<HTMLInputElement>("allowWindows");
+browser.storage.local.get("allowWindows").then(({ allowWindows }) => { windowsBox.checked = allowWindows === true; });
+windowsBox.addEventListener("change", () => { browser.storage.local.set({ allowWindows: windowsBox.checked }); });
+
 const connectBox = $<HTMLInputElement>("enabled");
 connectBox.addEventListener("change", () => { browser.storage.local.set({ enabled: connectBox.checked }); });
 

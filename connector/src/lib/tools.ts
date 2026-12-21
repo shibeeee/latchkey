@@ -54,12 +54,12 @@ const RAW_TOOLS: Tool[] = [
   },
   {
     name: "tab_open", title: "Open tab",
-    description: "Open a new tab at a URL in the background, so the user stays on the tab they are using, and wait up to 15 s for it to load. Returns the new tabId and windowId; pass that tabId to later calls. Set active only when the user wants to see the page. Opening a page never asks, but reading or acting on it may, once per site. Use this instead of taking over the user's existing tabs. Pass container to open it in one of the user's containers (with that container's sign-ins), and new_window to open it in a new window instead of the focused one.",
+    description: "Open a link or website in the user's own Firefox: a new tab at a URL in the background, so the user stays on the tab they are using, and wait up to 15 s for it to load. Returns the new tabId and windowId; pass that tabId to later calls. Set active only when the user wants to see the page. Opening a page never asks, but reading or acting on it may, once per site. Use this instead of taking over the user's existing tabs. Pass container to open it in one of the user's containers (with that container's sign-ins).",
     inputSchema: obj({
       url: { type: "string", description: "The full web address (URL) to open" },
       container: { type: "string", description: "Container name from containers_list (case-insensitive), or its cookieStoreId. 'default' means no container. Defaults to Firefox's default for new tabs." },
       active: { type: "boolean", description: "Bring the tab to the front. Defaults to false." },
-      new_window: { type: "boolean", description: "Open the tab in a new window, which comes to the front. Defaults to false." },
+      new_window: { type: "boolean", description: "Open the tab in a new window, which comes to the front. Use it only when the user asks for a new window, never to stay out of their way: a normal background tab already does that. Unless they allowed windows, it opens a background tab. Defaults to false." },
       window_title: { type: "string", description: "Only with new_window: text put before the page title in the window's title bar, for example '[Claude] ', so the user's window manager can recognise the window. At most 60 characters." },
     }, ["url"]),
     annotations: hints(false, false, true),

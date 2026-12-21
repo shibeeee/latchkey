@@ -78,6 +78,7 @@ test("without a host, tools explain how to get connected", async (t) => {
   const rpc = mcpClient(t, env);
   const init = await rpc("initialize", INIT);
   assert.deepStrictEqual(init.result.serverInfo, { name: "latchkey", title: "Latchkey", version: "1.9.0" });
+  assert.match(init.result.instructions, /when the user gives a link.*use these tools without being told to/);
   assert.strictEqual((await rpc("tools/list")).result.tools.length, 26);
 
   const status = JSON.parse(textOf(await rpc("tools/call", { name: "connection_status", arguments: {} })));

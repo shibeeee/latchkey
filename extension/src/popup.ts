@@ -75,7 +75,9 @@ async function refresh(): Promise<void> {
   const on = !!p?.ask && !!st?.enabled && (st.connected || st.stopped);
   $("pendingBox").hidden = !on || !p.pending.length;
   $("allowedBox").hidden = !on;
+  $("autoBox").hidden = !on;
   if (!on) return;
+  $<HTMLInputElement>("auto").checked = p.auto;
   if (changed("pending", p.pending)) $("pending").replaceChildren(...p.pending.map(pendingItem));
   if (changed("allowed", p.allowed)) $("allowed").replaceChildren(...p.allowed.map(allowedItem));
   $("allowedNote").textContent = p.allowed.length ? "" : "No sites yet.";
@@ -96,6 +98,11 @@ $("action").addEventListener("click", async (e) => {
     case "Turn on": await browser.storage.local.set({ enabled: true }); break;
     default: await browser.tabs.create({ url: browser.runtime.getURL("setup.html") }); window.close(); return;
   }
+  refresh();
+});
+$<HTMLInputElement>("auto").addEventListener("change", async (e) => {
+  const box = e.target as HTMLInputElement;
+  if (e.isTrusted) await browser.storage.local.set({ autoAllowOpened: box.checked });
   refresh();
 });
 $("opts").addEventListener("click", () => { browser.runtime.openOptionsPage(); window.close(); });
