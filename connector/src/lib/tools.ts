@@ -39,7 +39,7 @@ const LOAD_NOTE = " In a tab the user opened this needs their OK in Firefox; in 
 const RAW_TOOLS: Tool[] = [
   {
     name: "connection_status", title: "Connection status",
-    description: "Report the connector version, whether Firefox is connected, the Claude for Firefox add-on's version, and whether the two versions match, with advice for the user if something needs doing. Use it when the user asks which version is running or when the Firefox tools misbehave.",
+    description: "Report the connector version, whether Firefox is connected, the Latchkey add-on's version, and whether the two versions match, with advice for the user if something needs doing. Use it when the user asks which version is running or when the Firefox tools misbehave.",
     inputSchema: obj({}), annotations: hints(true, false, false, true),
   },
   {
@@ -168,7 +168,7 @@ const RAW_TOOLS: Tool[] = [
   },
   {
     name: "read_console_messages", title: "Read console messages",
-    description: `Return the browser console messages (log, info, warn, error, debug, uncaught errors and unhandled promise rejections) the page has produced since it loaded, newest last. Capture starts when the page loads, so messages from before a full navigation are gone, and the header says when Claude for Firefox started watching late. Only the top page is read, not iframes. Messages are redacted for obvious secrets, but may still contain sensitive data. 'contains' is a plain case-insensitive text match, not a pattern. ${UNTRUSTED}`,
+    description: `Return the browser console messages (log, info, warn, error, debug, uncaught errors and unhandled promise rejections) the page has produced since it loaded, newest last. Capture starts when the page loads, so messages from before a full navigation are gone, and the header says when Latchkey started watching late. Only the top page is read, not iframes. Messages are redacted for obvious secrets, but may still contain sensitive data. 'contains' is a plain case-insensitive text match, not a pattern. ${UNTRUSTED}`,
     inputSchema: obj({
       level: { type: "string", enum: ["all", "errors", "warnings"], description: "'errors' keeps errors and uncaught exceptions; 'warnings' also keeps warnings. Defaults to 'all'." },
       contains: { type: "string", description: "Only messages containing this text (case-insensitive)." },
@@ -194,7 +194,7 @@ const RAW_TOOLS: Tool[] = [
   },
   {
     name: "file_upload", title: "Upload files",
-    description: "Put files into a file input on the page, as if the user had picked them, using the input's ref from read_page or find (listed as textbox[file]). Do not click file inputs. Always ask the user to confirm which files to upload, and to which page, before calling this. Each file must be inside a folder the user approved (Claude for Firefox add-on > Options > Local folders, switched on in the toolbar popup), and the user must also have turned on 'Allow Claude to upload files from these folders' there; otherwise it is refused. At most 10 files and 25 MB in total, and more than one file only for an input that allows several.",
+    description: "Put files into a file input on the page, as if the user had picked them, using the input's ref from read_page or find (listed as textbox[file]). Do not click file inputs. Always ask the user to confirm which files to upload, and to which page, before calling this. Each file must be inside a folder the user approved (Latchkey add-on > Options > Local folders, switched on in the toolbar popup), and the user must also have turned on 'Allow Claude to upload files from these folders' there; otherwise it is refused. At most 10 files and 25 MB in total, and more than one file only for an input that allows several.",
     inputSchema: obj({
       ref: { type: "string", description: "Element ref of the file input." },
       paths: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 10, description: "Full paths of the files to upload." },
@@ -234,7 +234,7 @@ const RAW_TOOLS: Tool[] = [
   },
   {
     name: "open_local", title: "Open a local file",
-    description: "Open a file from a folder the user approved (Claude for Firefox add-on > Options > Local folders, which must also be switched on in the toolbar popup) in a new Firefox tab, served only to this computer. For example a viewer page. 'params' adds query parameters; a value that is a file or folder path inside an approved folder becomes that item's address, so the page can load it. Refused when local folders are off or the path isn't approved.",
+    description: "Open a file from a folder the user approved (Latchkey add-on > Options > Local folders, which must also be switched on in the toolbar popup) in a new Firefox tab, served only to this computer. For example a viewer page. 'params' adds query parameters; a value that is a file or folder path inside an approved folder becomes that item's address, so the page can load it. Refused when local folders are off or the path isn't approved.",
     inputSchema: obj({
       path: { type: "string", description: "Full path of the file to open, for example C:\\Users\\me\\viewer\\index.html." },
       params: { type: "object", description: "Optional query parameters, for example {\"pack\": \"C:\\\\path\\\\to\\\\folder\", \"t\": \"1.5\"}." },

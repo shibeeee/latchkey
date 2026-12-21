@@ -10,11 +10,11 @@ const INDEX = path.join(__dirname, "..", "..", "dist", "index.js");
 function sandbox(t: TestContext) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cff-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const env = { ...process.env, CLAUDE_FOR_FIREFOX_HOME: path.join(root, "app"), CLAUDE_FOR_FIREFOX_MOZ_DIR: path.join(root, "moz"), CLAUDE_CONFIG_DIR: path.join(root, "claude") };
+  const env = { ...process.env, LATCHKEY_HOME: path.join(root, "app"), LATCHKEY_MOZ_DIR: path.join(root, "moz"), CLAUDE_CONFIG_DIR: path.join(root, "claude") };
   fs.mkdirSync(env.CLAUDE_CONFIG_DIR);
   const run = (...args: string[]) => spawnSync(process.execPath, [INDEX, ...args], { env, encoding: "utf8" });
   const config = path.join(env.CLAUDE_CONFIG_DIR, ".claude.json");
-  return { root, env, run, config, home: env.CLAUDE_FOR_FIREFOX_HOME, manifest: path.join(root, "moz", "claude_for_firefox.json") };
+  return { root, env, run, config, home: env.LATCHKEY_HOME, manifest: path.join(root, "moz", "latchkey_helper.json") };
 }
 
 test("install writes the app copy, launcher and manifest", (t) => {
@@ -25,11 +25,11 @@ test("install writes the app copy, launcher and manifest", (t) => {
   const launcher = path.join(s.home, process.platform === "win32" ? "host.bat" : "host.sh");
   const entry = path.join(s.home, "app", "dist", "index.js");
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(s.manifest, "utf8")), {
-    name: "claude_for_firefox",
-    description: "Claude for Firefox",
+    name: "latchkey_helper",
+    description: "Latchkey",
     path: launcher,
     type: "stdio",
-    allowed_extensions: ["claude-for-firefox@d7om.dev"],
+    allowed_extensions: ["latchkey@personal.local"],
   });
   for (const f of ["dist/index.js", "package.json", "LICENSE", "dist/lib/host.js"]) assert.ok(fs.existsSync(path.join(s.home, "app", f)), f);
   if (process.platform !== "win32") {
@@ -86,12 +86,12 @@ test("install writes a private token and uninstall removes only its own files", 
 test("install uses the default location under a fake HOME", (t) => {
   const s = sandbox(t);
   const env: NodeJS.ProcessEnv = { ...s.env };
-  delete env.CLAUDE_FOR_FIREFOX_HOME;
+  delete env.LATCHKEY_HOME;
   // LOCALAPPDATA too: without it, this test wrote into the real app folder on Windows.
   env.XDG_DATA_HOME = env.LOCALAPPDATA = path.join(s.root, "xdg");
   const r = spawnSync(process.execPath, [INDEX, "install", "--no-claude"], { env: { ...env, HOME: s.root }, encoding: "utf8" });
   assert.strictEqual(r.status, 0, r.stderr);
-  assert.ok(fs.existsSync(path.join(s.root, "xdg", "claude-for-firefox", "bridge-token")));
+  assert.ok(fs.existsSync(path.join(s.root, "xdg", "latchkey", "bridge-token")));
 });
 
 test("forks get a manifest only when their profile folder exists", { skip: process.platform !== "linux" }, (t) => {
@@ -99,16 +99,16 @@ test("forks get a manifest only when their profile folder exists", { skip: proce
   const home = path.join(s.root, "home");
   fs.mkdirSync(path.join(home, ".zen"), { recursive: true });
   const env: NodeJS.ProcessEnv = { ...s.env, HOME: home };
-  delete env.CLAUDE_FOR_FIREFOX_MOZ_DIR;
+  delete env.LATCHKEY_MOZ_DIR;
   const run = (...a: string[]) => spawnSync(process.execPath, [INDEX, ...a], { env, encoding: "utf8" });
   const r = run("install", "--no-claude");
   assert.strictEqual(r.status, 0, r.stderr);
   assert.match(r.stdout, /Set up for: Firefox, Zen/);
-  for (const d of [".mozilla", ".zen"]) assert.ok(fs.existsSync(path.join(home, d, "native-messaging-hosts", "claude_for_firefox.json")), d);
+  for (const d of [".mozilla", ".zen"]) assert.ok(fs.existsSync(path.join(home, d, "native-messaging-hosts", "latchkey_helper.json")), d);
   assert.ok(!fs.existsSync(path.join(home, ".librewolf")));
 
   run("uninstall", "--no-claude");
-  for (const d of [".mozilla", ".zen"]) assert.ok(!fs.existsSync(path.join(home, d, "native-messaging-hosts", "claude_for_firefox.json")), d);
+  for (const d of [".mozilla", ".zen"]) assert.ok(!fs.existsSync(path.join(home, d, "native-messaging-hosts", "latchkey_helper.json")), d);
 });
 
 const OTHERS = { firefox: { command: "npx", args: ["someone-elses-firefox"] }, github: { command: "gh-mcp" } };

@@ -16,7 +16,6 @@ export async function connectionStatus(link: Forwarder) {
   const advice = stopped ? STOPPED : matches
     ? "Everything is working."
     : `The Firefox add-on is version ${addonVersion} but this connector is ${VERSION}. Things may not work until both are the same version. ` +
-      "In Firefox, open the menu, choose Add-ons and themes, click the gear icon, and choose 'Check for Updates'. " +
-      "To update the helper, run `npx claude-for-firefox@latest install` and restart Claude.";
+      "In the Latchkey folder, build it, run `node connector/dist/index.js install`, load the add-on again from about:debugging, and restart Claude.";
   return { bridge_version: VERSION, connected: true, addon_version: addonVersion, addon_up_to_date: matches, stopped, ask_before_acting: host.ask_before_acting === true, advice };
 }

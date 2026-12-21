@@ -11,7 +11,7 @@ export const MAX_TOTAL_BYTES = 25 * 1024 * 1024;
 export async function uploadArgs(link: Forwarder, args: Record<string, unknown>): Promise<Record<string, unknown>> {
   const { info, folders } = await approvedFolders(link);
   if (!info.uploads) {
-    throw new Error("File uploads are switched off. In Firefox, open the Claude for Firefox add-on's Options page and, under Local folders, turn on 'Allow Claude to upload files from these folders'. Then ask again.");
+    throw new Error("File uploads are switched off. In Firefox, open the Latchkey add-on's Options page and, under Local folders, turn on 'Allow Claude to upload files from these folders'. Then ask again.");
   }
   let total = 0;
   const files = (args.paths as string[]).map((p) => {

@@ -33,7 +33,7 @@ export function localUrl(p: unknown, folders: (string | null)[], info: { port: n
   let real: string;
   try { real = fs.realpathSync(path.resolve(String(p))); } catch { throw new Error(`Couldn't find ${p} on this computer.`); }
   const i = folders.findIndex((f) => f && inside(f, real));
-  if (i < 0) throw new Error(`${p} isn't inside a folder you approved. In Firefox, open the Claude for Firefox add-on's Options page and add its folder under Local folders.`);
+  if (i < 0) throw new Error(`${p} isn't inside a folder you approved. In Firefox, open the Latchkey add-on's Options page and add its folder under Local folders.`);
   const rel = path.relative(folders[i]!, real).split(path.sep).filter(Boolean).map(encodeURIComponent).join("/");
   const dir = fs.statSync(real).isDirectory();
   return `http://127.0.0.1:${info.port}/local/${info.key}/${i}/${rel}${dir && rel ? "/" : ""}`;

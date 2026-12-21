@@ -30,7 +30,7 @@ async function handleMessage(link: Forwarder, msg: RpcMessage): Promise<void> {
         return reply(id, {
           protocolVersion: PROTOCOL_VERSIONS.includes(wanted as string) ? wanted : PROTOCOL_VERSIONS[0],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "firefox", title: "Claude for Firefox", version: VERSION },
+          serverInfo: { name: "latchkey", title: "Latchkey", version: VERSION },
           instructions: INSTRUCTIONS,
         });
       }

@@ -9,10 +9,10 @@ interface LocalInfo { enabled: boolean; uploads?: boolean; folders: unknown; por
 export async function approvedFolders(link: Forwarder): Promise<{ info: LocalInfo; folders: (string | null)[] }> {
   const info = (await link.forward("local_info", {})) as LocalInfo;
   if (!info.enabled) {
-    throw new Error("Local folders are switched off. In Firefox, click the Claude for Firefox icon and tick 'Local folders'. Then open the add-on's Options page and list the folders Claude may use.");
+    throw new Error("Local folders are switched off. In Firefox, click the Latchkey icon and tick 'Local folders'. Then open the add-on's Options page and list the folders Claude may use.");
   }
   const folders = resolveFolders(info.folders);
-  if (!folders.some(Boolean)) throw new Error("No folders are approved yet. In Firefox, open the Claude for Firefox add-on's Options page and list the folders Claude may use under Local folders.");
+  if (!folders.some(Boolean)) throw new Error("No folders are approved yet. In Firefox, open the Latchkey add-on's Options page and list the folders Claude may use under Local folders.");
   return { info, folders };
 }
 

@@ -45,13 +45,13 @@ function renderExamples(): void {
   }
 }
 
-const WAITING_SUB = "Run the command below in a terminal. This page updates by itself.";
+const WAITING_SUB = "Run the command below in the Latchkey folder. This page updates by itself.";
 
 interface View { state: "waiting" | "paused" | "connected"; title: string; sub: string; err?: string }
 
 function view(st: BridgeStatus | null): View {
   if (!st) return { state: "waiting", title: "Waiting for Claude…", sub: WAITING_SUB };
-  if (!st.enabled) return { state: "paused", title: "Paused", sub: "Claude for Firefox is switched off, so Claude can't reach your browser." };
+  if (!st.enabled) return { state: "paused", title: "Paused", sub: "Latchkey is switched off, so Claude can't reach your browser." };
   if (st.connected) return { state: "connected", title: "Connected ✓", sub: "The helper is running. Restart Claude if you just installed it, then try one of the ideas below." };
   return { state: "waiting", title: "Waiting for Claude…", sub: WAITING_SUB, err: st.problem ? HELPER_HINTS[st.problem] : undefined };
 }

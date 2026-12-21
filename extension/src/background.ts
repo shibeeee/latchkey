@@ -1,4 +1,4 @@
-/* Claude for Firefox: background page. Talks to the local helper through native messaging and runs its commands. */
+/* Latchkey: background page. Talks to the local helper through native messaging and runs its commands. */
 import type { AuditEntry, BridgeStatus, HostProblem } from "./setup";
 import { createNetworkLog, statusProblem, type NetEvent, type NetworkQuery } from "./lib/network";
 import { loadUploads } from "./lib/upload";
@@ -10,7 +10,7 @@ import { STOPPED_MESSAGE, applyStopAction, isStopAction, stopRefusal } from "./l
 import { containerName, pickContainer, type ContainerInfo } from "./lib/containers";
 import { ACTIVE_WINDOW_MS, QUEUE_MAX, MESSAGE_MAX, TOAST_GAP_MS, DEFAULT_DIALOG_MODE, createReportLimiter, dialogLine, isDialogMode, type DialogKind, type DialogMode, type DialogReport } from "./lib/dialog";
 
-const HOST_NAME = "claude_for_firefox";
+const HOST_NAME = "latchkey_helper";
 const AUDIT_MAX = 300;
 const BACKOFF_MAX = 30000;
 const STABLE_MS = 2000;
@@ -749,7 +749,7 @@ const commands: Record<string, Command> = {
 
   async file_upload(args) {
     const { localEnabled = false, uploadsEnabled = false } = (await browser.storage.local.get(["localEnabled", "uploadsEnabled"])) as { localEnabled?: boolean; uploadsEnabled?: boolean };
-    if (!localEnabled || !uploadsEnabled) throw new Error("File uploads are off. The user can allow them in the Claude for Firefox add-on's Options page, under Local folders.");
+    if (!localEnabled || !uploadsEnabled) throw new Error("File uploads are off. The user can allow them in the Latchkey add-on's Options page, under Local folders.");
     const files = await loadUploads(args.files);
     return (await content(args.tabId, "file_upload", { ...args, files })).result;
   },
@@ -784,7 +784,7 @@ async function handleRequest(msg: { id: number; cmd: string; args?: CmdArgs }): 
   const { id, cmd, args = {} } = msg;
   const replyPort = port;
   const reply = (body: { ok: true; result: unknown } | { ok: false; error: string }): void => { if (replyPort && port === replyPort) replyPort.postMessage({ id, ...body }); };
-  if (!enabled) { reply({ ok: false, error: "Claude for Firefox is switched off in Firefox." }); return; }
+  if (!enabled) { reply({ ok: false, error: "Latchkey is switched off in Firefox." }); return; }
   const refused = stopRefusal(stopped, cmd);
   if (refused) { reply({ ok: false, error: refused }); return; }
   // The tab is looked up once. Later steps use its id, so switching tabs can't redirect the command.

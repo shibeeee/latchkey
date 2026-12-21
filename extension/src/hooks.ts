@@ -29,14 +29,14 @@ import { DEFAULT_DIALOG_MODE, decide, dialogLine, isDialogMode, MESSAGE_MAX, typ
   // An add-on reload kills every exported function, so a later injection must wrap the page's own originals,
   // which are kept on a page object the first injection created.
   function stashOf(): Record<string, (...a: unknown[]) => unknown> {
-    const existing = page.console.__cffOriginals;
+    const existing = page.console.__latchkeyOriginals;
     if (existing) return existing;
     const stash = new page.Object();
     for (const n of LEVELS) stash[n] = page.console[n];
     for (const n of DIALOGS) stash[n] = page[n];
     // A descriptor object built here would be an add-on object, which page code (page.Object.defineProperty)
     // can't read under Firefox's Xray rules, so assign through the waiver instead.
-    page.console.__cffOriginals = stash;
+    page.console.__latchkeyOriginals = stash;
     return stash;
   }
 

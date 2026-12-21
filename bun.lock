@@ -3,13 +3,13 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "claude-for-firefox-monorepo",
+      "name": "latchkey-monorepo",
     },
     "connector": {
-      "name": "claude-for-firefox",
+      "name": "latchkey",
       "version": "1.9.0",
       "bin": {
-        "claude-for-firefox": "dist/index.js",
+        "latchkey": "dist/index.js",
       },
       "devDependencies": {
         "@types/node": "^20.19.0",
@@ -17,7 +17,7 @@
       },
     },
     "extension": {
-      "name": "claude-for-firefox-addon",
+      "name": "latchkey-addon",
       "version": "1.9.0",
       "devDependencies": {
         "@types/bun": "^1.4.5",
@@ -148,9 +148,9 @@
 
     "chrome-launcher": ["chrome-launcher@1.2.0", "", { "dependencies": { "@types/node": "*", "escape-string-regexp": "^4.0.0", "is-wsl": "^2.2.0", "lighthouse-logger": "^2.0.1" }, "bin": { "print-chrome-path": "bin/print-chrome-path.cjs" } }, "sha512-JbuGuBNss258bvGil7FT4HKdC3SC2K7UAEUqiPy3ACS3Yxo3hAW6bvFpCu2HsIJLgTqxgEX6BkujvzZfLpUD0Q=="],
 
-    "claude-for-firefox": ["claude-for-firefox@workspace:connector"],
+    "latchkey": ["latchkey@workspace:connector"],
 
-    "claude-for-firefox-addon": ["claude-for-firefox-addon@workspace:extension"],
+    "latchkey-addon": ["latchkey-addon@workspace:extension"],
 
     "cli-boxes": ["cli-boxes@3.0.0", "", {}, "sha512-/lzGpEWL/8PfI0BmBOPRwp0c/wFNX1RdUML3jK/RcSBA9T8mZDdQpqYBKtCFTOfQbwPqWEOpjqW+Fnayc0969g=="],
 

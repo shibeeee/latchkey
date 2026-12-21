@@ -1,6 +1,10 @@
 Third-party notices
 ===================
 
+Latchkey is an unofficial fork of Claude for Firefox by d7om
+(https://github.com/d7omdev/claude-for-firefox, commit e805a02), used under the MIT License. Its copyright
+notice and permission notice are in the LICENSE file. The notice below comes with the original.
+
 Claude for Firefox includes code from Firefox MCP Connect
 (https://github.com/thriftshoppin/claude-firefox-bridge), used under the MIT License:
 

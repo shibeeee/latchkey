@@ -1,12 +1,12 @@
 {
-  "name": "claude-for-firefox-monorepo",
+  "name": "latchkey-monorepo",
   "private": true,
   "workspaces": ["connector", "extension"],
   "scripts": {
     "build": "bun run --filter './*' build",
     "typecheck": "bun run --filter './*' typecheck",
-    "test": "bun run --filter claude-for-firefox test && bun run --filter claude-for-firefox-addon test",
-    "lint": "bun run --filter claude-for-firefox-addon lint",
+    "test": "bun run --filter latchkey test && bun run --filter latchkey-addon test",
+    "lint": "bun run --filter latchkey-addon lint",
     "check": "bun run typecheck && bun run build && bun run test && bun run lint"
   }
 }

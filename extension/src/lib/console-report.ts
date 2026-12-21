@@ -32,7 +32,7 @@ export function selectEntries(entries: readonly ConsoleEntry[], { level = "all",
 }
 
 export function formatReport(entries: readonly ConsoleEntry[], info: ReportInfo, query: ReportQuery): string {
-  const note = info.late ? "; Claude for Firefox started watching this page late, reload the tab to capture from page load" : "";
+  const note = info.late ? "; Latchkey started watching this page late, reload the tab to capture from page load" : "";
   const dropped = info.dropped ? `, ${info.dropped} dropped` : "";
   const head = `Console for ${info.url} (captured since ${clock(info.since)}${dropped}${note}):`;
   const picked = selectEntries(entries, query);

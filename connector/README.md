@@ -1,23 +1,23 @@
-# Claude for Firefox connector
+# Latchkey connector
 
-Lets Claude (Claude Code, Claude Desktop, or any MCP client) use your own Firefox: open tabs, read pages, click and type, with your sign-ins. It is the small program on the Claude side of the **Claude for Firefox** add-on, and it does nothing without the add-on.
+Lets Claude (Claude Code, Claude Desktop, or any MCP client) use your own Firefox: open tabs, read pages, click and type, with your sign-ins. It is the small program on the Claude side of the **Latchkey** add-on, and it does nothing without the add-on.
 
 Everything stays on your computer. Firefox starts a small helper only for the add-on, and Claude talks to it through a private file in your user folder. There is no port to open and nothing to copy or paste.
 
 ## Set up
 
-1. Install the **Claude for Firefox** add-on in Firefox.
-2. Run this in a terminal:
+1. Install the **Latchkey** add-on in Firefox.
+2. Run this in the Latchkey folder:
 
    ```
-   npx claude-for-firefox install
+   node connector/dist/index.js install
    ```
 
-3. Restart Claude (Claude Code or Claude Desktop). The add-on's toolbar badge turns green **ON**.
+3. Add the MCP server it prints to your Claude app, and restart the app. The add-on's toolbar badge turns green **ON**.
 
 You need [Node.js](https://nodejs.org) 18 or newer. If Firefox is already open, the add-on reconnects to the new helper by itself within a few seconds.
 
-The install command copies the helper into your user folder (so it keeps working after npx's cache is cleaned), tells Firefox about it, and adds a `firefox` server to Claude Code. Run it again any time to update; it is safe to repeat. Use `--no-claude` to skip the Claude Code step.
+The install command copies the helper into your user folder and tells Firefox about it. On macOS and Linux it also adds a `latchkey` server to Claude Code; on Windows it prints the command. It stops without changing anything if that name is already taken by something else. Run it again any time to update; it is safe to repeat. Use `--no-claude` to skip the Claude Code step.
 
 ### Which browsers
 
@@ -36,9 +36,9 @@ The install command prints the exact settings for your computer. They look like 
 ```json
 {
   "mcpServers": {
-    "firefox": {
+    "latchkey": {
       "command": "/path/to/node",
-      "args": ["/path/to/claude-for-firefox/app/dist/index.js"]
+      "args": ["/path/to/latchkey/app/dist/index.js"]
     }
   }
 }
@@ -54,7 +54,7 @@ The install command prints the exact settings for your computer. They look like 
 | `zoom` | PNG of a region of the visible page (x, y, width, height, optional scale), for small text. |
 | `read_page`, `get_page_text`, `find` | Page structure with element refs, visible text, and element search. |
 | `click`, `hover`, `drag` | Pointer input by ref or x,y. `hover` opens menus; `drag` handles pointer-based and HTML5 drag and drop. |
-| `type`, `key`, `form_input`, `scroll` | Keyboard input, selects and checkboxes, scrolling. Password and payment fields are refused. |
+| `type`, `key`, `form_input`, `scroll` | Keyboard input, selects and checkboxes, scrolling. Password and payment fields are refused, and masked whenever a page is read. |
 | `read_console_messages` | The page's console output and uncaught errors since it loaded (filter by level or text), with obvious secrets redacted. While Claude works in a tab, pop-up dialogs (alert, confirm, prompt) are answered for it, as set in the add-on's Options, and reported in the next result. |
 | `read_network_requests` | The tab's requests since the page started loading (method, status, type, duration, address; filter by text, type, method or status), at most 500 per tab. Only addresses are kept, with secrets in them redacted; never headers or bodies. |
 | `file_upload` | Put files from an approved local folder into a page's file input (by ref), as if you had picked them. Anything outside the approved folders is refused. |
@@ -68,14 +68,14 @@ Input tools stop with an error if the tab moves to another site while the cursor
 ## Uninstall
 
 ```
-npx claude-for-firefox uninstall
+node connector/dist/index.js uninstall
 ```
 
-This removes the helper, its Firefox registration and the Claude Code entry. Then remove the add-on from Firefox.
+This removes the helper and its Firefox registration, and only its own Claude Code entry (on Windows it prints the command). Then remove the add-on from Firefox.
 
 ## Troubleshooting
 
-- **`npx: command not found`, or it complains about the Node version.** Install Node.js 18 or newer from nodejs.org, then run the install command again.
+- **`node` isn't found, or it complains about the Node version.** Install Node.js 18 or newer from nodejs.org, then run the install command again.
 - **The badge isn't ON.** Run the install command again, then click the add-on's toolbar icon. Make sure the add-on is enabled. Ask Claude to run `connection_status`; it explains what is missing.
 - **Claude says Firefox isn't connected.** Firefox must be open with the add-on switched on. Claude can be started before or after Firefox.
 - **Claude doesn't list any Firefox tools.** Restart Claude after installing.
@@ -83,9 +83,9 @@ This removes the helper, its Firefox registration and the Claude Code entry. The
 
 ## Not affiliated
 
-This is an unofficial community project. It is not affiliated with, endorsed by, or sponsored by Anthropic or Mozilla. "Claude" and "Firefox" are trademarks of their owners.
+This is an unofficial personal fork of [Claude for Firefox](https://github.com/d7omdev/claude-for-firefox) by d7om. It is not affiliated with, endorsed by, or sponsored by Anthropic or Mozilla. "Claude" and "Firefox" are trademarks of their owners.
 
-Based on [Firefox MCP Connect](https://github.com/thriftshoppin/claude-firefox-bridge) by thriftshoppin, used under the MIT license.
+The original is based on [Firefox MCP Connect](https://github.com/thriftshoppin/claude-firefox-bridge) by thriftshoppin, used under the MIT license.
 
 ## License
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Set up Claude for Firefox</title>
+<title>Set up Latchkey</title>
 <link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="setup.css">
 </head>
@@ -11,7 +11,7 @@
 <main>
   <header class="top">
     <img src="icons/icon-128.png" width="40" height="40" alt="">
-    <span class="name">Claude for Firefox</span>
+    <span class="name">Latchkey</span>
     <a class="quiet" href="options.html">Advanced settings</a>
   </header>
 
@@ -23,15 +23,15 @@
     </div>
     <div class="status-text" role="status" aria-live="polite">
       <h1 id="status-title">Waiting for Claude…</h1>
-      <p id="status-sub">Run the command below in a terminal. This page updates by itself.</p>
+      <p id="status-sub">Run the command below in the Latchkey folder. This page updates by itself.</p>
       <p id="status-err" class="err" hidden></p>
-      <button id="resume" class="btn primary" type="button" hidden>Turn Claude for Firefox on</button>
+      <button id="resume" class="btn primary" type="button" hidden>Turn Latchkey on</button>
     </div>
   </section>
 
   <section class="card" id="connect" aria-labelledby="connect-title">
     <h2 id="connect-title">Run this in a terminal</h2>
-    <p>Paste it, press Enter, then restart Claude Code. This page turns green when it works.</p>
+    <p>Open the terminal in the Latchkey folder, paste it and press Enter. Then add the MCP server it prints to your Claude app, and restart the app.</p>
     <div class="snippet"><pre class="term" tabindex="0" data-show="command"></pre><button class="btn primary big" type="button" data-build="command">Copy command</button></div>
     <h3>Or paste this into Claude Code:</h3>
     <div class="snippet"><pre class="term" tabindex="0" data-show="prompt"></pre><button class="btn" type="button" data-build="prompt">Copy message</button></div>
@@ -55,13 +55,13 @@
     <summary>Something not working?</summary>
     <ul>
       <li>Toolbar icon doesn't say ON: run the install command again in a terminal (not in Firefox), then click the toolbar icon.</li>
-      <li>"node" or "npx" not found: install <a href="https://nodejs.org" target="_blank" rel="noopener noreferrer">Node.js</a>, then reopen your terminal and run the command again.</li>
+      <li>"node" not found: install <a href="https://nodejs.org" target="_blank" rel="noopener noreferrer">Node.js</a>, then reopen your terminal and run the command again.</li>
       <li>Claude doesn't show Firefox tools: restart Claude Code after installing.</li>
       <li>Moved or updated Node.js, or switched Firefox to a new profile or install: run the command again.</li>
     </ul>
   </details>
 
-  <footer>Unofficial project. Not affiliated with Anthropic or Mozilla. Everything stays on your computer.</footer>
+  <footer>Unofficial. A personal fork of Claude for Firefox by d7om, not affiliated with Anthropic or Mozilla. Everything stays on your computer.</footer>
 </main>
 <div id="live" class="sr" role="status" aria-live="polite"></div>
 <script src="setup-page.js"></script>

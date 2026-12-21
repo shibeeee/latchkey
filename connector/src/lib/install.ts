@@ -45,7 +45,7 @@ function writeLauncher(dir: string, entry: string): string {
 
 function ensurePipeName(dir: string): void {
   const file = path.join(dir, "pipe-name");
-  if (!fs.existsSync(file)) fs.writeFileSync(file, `\\\\.\\pipe\\claude-for-firefox-${crypto.randomBytes(8).toString("hex")}\n`, { mode: 0o600 });
+  if (!fs.existsSync(file)) fs.writeFileSync(file, `\\\\.\\pipe\\latchkey-${crypto.randomBytes(8).toString("hex")}\n`, { mode: 0o600 });
 }
 
 function writeToken(dir: string): void {
@@ -75,7 +75,7 @@ function stopRunningHost(dir: string): Promise<void> {
 const reg = (): string => path.join(process.env.SystemRoot || "C:\\Windows", "System32", "reg.exe");
 
 // The registry is only searched, never parsed: reg.exe prints names with accents in an encoding that can't be compared.
-const useRegistry = WIN && !process.env.CLAUDE_FOR_FIREFOX_MOZ_DIR;
+const useRegistry = WIN && !process.env.LATCHKEY_MOZ_DIR;
 const regFinds = (...args: string[]): boolean => spawnSync(reg(), ["query", REG_KEY, ...args], { stdio: "ignore", cwd: os.tmpdir() }).status === 0;
 const regIsOurs = (file: string): boolean => regFinds("/d", "/e", "/f", file);
 
@@ -112,7 +112,7 @@ function assertNoConflict(dir: string, withClaude: boolean): void {
 }
 
 function writeManifests(dir: string, launcher: string): { name: string; file: string }[] {
-  const manifest = { name: HOST_NAME, description: "Claude for Firefox", path: launcher, type: "stdio", allowed_extensions: [EXTENSION_ID] };
+  const manifest = { name: HOST_NAME, description: "Latchkey", path: launcher, type: "stdio", allowed_extensions: [EXTENSION_ID] };
   const written = manifestTargets({ appFolder: dir }).map(({ name, dir: target }) => {
     fs.mkdirSync(target, { recursive: true });
     const file = manifestFile(target);
@@ -139,7 +139,7 @@ function registerWithClaude(dir: string, entry: string): void {
   }
   if (serverOwner(dir) === "us") claude(["mcp", "remove", MCP_NAME, "-s", "user"], dir);
   const r = claude(["mcp", "add", MCP_NAME, "-s", "user", "--", process.execPath, entry], dir);
-  if (r.status === 0) out("Added Claude for Firefox to Claude Code.");
+  if (r.status === 0) out("Added Latchkey to Claude Code.");
   else out("Couldn't add it to Claude Code automatically. Run this yourself:\n\n  " + addCommand(entry) + "\n");
 }
 
@@ -157,7 +157,7 @@ export async function install({ claude: withClaude = true }: InstallOptions = {}
   const launcher = writeLauncher(dir, entry);
   const manifests = writeManifests(dir, launcher);
   await stopRunningHost(dir);
-  out(`Claude for Firefox helper ${VERSION} installed.\n\n  Helper:  ${launcher}\n${manifests.map((m) => `  ${m.name}: ${m.file}`).join("\n")}\n\nSet up for: ${manifests.map((m) => m.name).join(", ")}\n`);
+  out(`Latchkey helper ${VERSION} installed.\n\n  Helper:  ${launcher}\n${manifests.map((m) => `  ${m.name}: ${m.file}`).join("\n")}\n\nSet up for: ${manifests.map((m) => m.name).join(", ")}\n`);
   if (withClaude) registerWithClaude(dir, entry);
   out(summary(entry, withClaude));
 }
@@ -194,5 +194,5 @@ export function uninstall({ claude: withClaude = true }: InstallOptions = {}): v
     try { fs.rmSync(path.join(dir, name), { recursive: true, force: true }); } catch (e) { out(`Couldn't remove ${path.join(dir, name)}: ${(e as Error).message}`); }
   }
   try { fs.rmdirSync(dir); } catch { /* not empty or already gone: leave it */ }
-  out("Claude for Firefox helper removed. You can also remove the add-on from Firefox.");
+  out("Latchkey helper removed. You can also remove the add-on from Firefox.");
 }

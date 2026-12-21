@@ -1,11 +1,11 @@
 {
   "manifest_version": 2,
-  "name": "Claude for Firefox",
+  "name": "Latchkey",
   "version": "1.9.0",
-  "description": "Lets Claude (Claude Code and other MCP clients) control this browser through a small local helper, with a visible agent cursor. Unofficial; not affiliated with Anthropic or Mozilla.",
+  "description": "Lets Claude (Claude Code and other MCP clients) control this browser through a small local helper, with a visible agent cursor. Unofficial fork; not affiliated with Anthropic or Mozilla.",
   "browser_specific_settings": {
     "gecko": {
-      "id": "claude-for-firefox@d7om.dev",
+      "id": "latchkey@personal.local",
       "strict_min_version": "115.0",
       "data_collection_permissions": {
         "required": [
@@ -32,7 +32,7 @@
     "persistent": true
   },
   "browser_action": {
-    "default_title": "Claude for Firefox",
+    "default_title": "Latchkey",
     "default_popup": "popup.html",
     "default_icon": {
       "48": "icons/icon-48.png",

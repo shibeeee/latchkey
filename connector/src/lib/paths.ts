@@ -2,10 +2,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-export const DIR_NAME = "claude-for-firefox";
+export const DIR_NAME = "latchkey";
 
 export function appDir(): string {
-  if (process.env.CLAUDE_FOR_FIREFOX_HOME) return path.resolve(process.env.CLAUDE_FOR_FIREFOX_HOME);
+  if (process.env.LATCHKEY_HOME) return path.resolve(process.env.LATCHKEY_HOME);
   const home = os.homedir();
   if (process.platform === "win32") return path.join(process.env.LOCALAPPDATA || path.join(home, "AppData", "Local"), DIR_NAME);
   if (process.platform === "darwin") return path.join(home, "Library", "Application Support", DIR_NAME);
@@ -25,7 +25,7 @@ export interface ManifestTarget { name: string; dir: string }
 // Where the native messaging manifest goes: [{ name, dir }]. Firefox always; forks only when their profile folder
 // exists (or with `all`, for uninstall). On Windows the manifest stays in the app folder and the registry points at it.
 export function manifestTargets({ all = false, appFolder = appDir() }: { all?: boolean; appFolder?: string } = {}): ManifestTarget[] {
-  if (process.env.CLAUDE_FOR_FIREFOX_MOZ_DIR) return [{ name: "Firefox", dir: path.resolve(process.env.CLAUDE_FOR_FIREFOX_MOZ_DIR) }];
+  if (process.env.LATCHKEY_MOZ_DIR) return [{ name: "Firefox", dir: path.resolve(process.env.LATCHKEY_MOZ_DIR) }];
   if (process.platform === "win32") return [{ name: "Firefox", dir: appFolder }];
   const home = os.homedir();
   const mac = process.platform === "darwin";
@@ -40,7 +40,7 @@ export function manifestTargets({ all = false, appFolder = appDir() }: { all?: b
 
 // Refuses to touch a folder that isn't ours. The env override is the only way around, for tests.
 export function checkAppDir(dir: string): void {
-  if (path.basename(dir) !== DIR_NAME && !process.env.CLAUDE_FOR_FIREFOX_HOME) throw new Error(`Refusing to use ${dir}: expected a folder named ${DIR_NAME}.`);
+  if (path.basename(dir) !== DIR_NAME && !process.env.LATCHKEY_HOME) throw new Error(`Refusing to use ${dir}: expected a folder named ${DIR_NAME}.`);
 }
 
 export const tokenFile = (dir: string = appDir()): string => path.join(dir, "bridge-token");

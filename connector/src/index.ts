@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 import { VERSION } from "./lib/config";
 
-const HELP = `claude-for-firefox ${VERSION}
+const HELP = `Latchkey ${VERSION} (unofficial fork of Claude for Firefox)
 
 Usage:
-  npx claude-for-firefox install [--no-claude]    Set everything up (then restart Claude)
-  npx claude-for-firefox uninstall [--no-claude]  Remove it again
-  claude-for-firefox mcp                          MCP server (what Claude runs; also the default)
-  claude-for-firefox host                         Helper that Firefox starts (not for you to run)
+  node connector/dist/index.js install [--no-claude]    Set everything up (then restart Claude)
+  node connector/dist/index.js uninstall [--no-claude]  Remove it again
+  ... mcp                                               MCP server (what Claude runs; also the default)
+  ... host                                              Helper that Firefox starts (not for you to run)
   --help, --version
 `;
 

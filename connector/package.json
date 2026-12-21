@@ -1,9 +1,10 @@
 {
-  "name": "claude-for-firefox",
+  "name": "latchkey",
   "version": "1.9.0",
-  "description": "MCP server that lets Claude control Firefox through the Claude for Firefox add-on.",
+  "private": true,
+  "description": "MCP server that lets Claude control Firefox through the Latchkey add-on.",
   "bin": {
-    "claude-for-firefox": "dist/index.js"
+    "latchkey": "dist/index.js"
   },
   "files": [
     "dist/",
@@ -24,12 +25,6 @@
     "typescript": "^5.9.0"
   },
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/d7omdev/claude-for-firefox.git",
-    "directory": "connector"
-  },
-  "homepage": "https://github.com/d7omdev/claude-for-firefox#readme",
   "keywords": [
     "mcp",
     "firefox",

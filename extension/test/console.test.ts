@@ -72,5 +72,5 @@ test("formatReport writes a header, timestamps and the late and dropped notes", 
     formatReport([entry("exception", "Uncaught boom"), entry("log", "{}", at(14, 2, 13))], info, {}),
     "Console for https://app.example.com/x (captured since 14:02:11, 3 dropped):\n[14:02:12.104] ERROR Uncaught boom\n[14:02:13.000] LOG {}",
   );
-  assert.match(formatReport([], { ...info, dropped: 0, late: true }, {}), /captured since 14:02:11; Claude for Firefox started watching this page late, reload the tab.*:\nNo matching console messages\.$/);
+  assert.match(formatReport([], { ...info, dropped: 0, late: true }, {}), /captured since 14:02:11; Latchkey started watching this page late, reload the tab.*:\nNo matching console messages\.$/);
 });

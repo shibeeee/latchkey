@@ -337,7 +337,7 @@
     css(barFillR, { background: `radial-gradient(circle at 100% 0, transparent ${FILLET}px, ${bg} ${FILLET + 0.5}px)` });
     for (const part of [barLabel, barButton, barMin]) css(part, { display: collapsed ? "none" : part === barLabel ? "inline" : "flex" });
     css(barBody, { display: collapsed ? "none" : "flex" });
-    el.title = collapsed ? "Claude for Firefox: click to open" : "";
+    el.title = collapsed ? "Latchkey: click to open" : "";
     barDot.querySelector("path")?.setAttribute("fill", mode === "stopped" ? "#d03b30" : ORANGE);
     barLabel.textContent = mode === "stopped" ? "Stopped" : mode === "ask" ? `Let Claude read and act on ${asking!.replace(/^https?:\/\//, "")}?` : "Claude is using this tab";
     barButton.textContent = mode === "stopped" ? "Resume" : mode === "ask" ? "Allow" : "Stop";

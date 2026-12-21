@@ -21,7 +21,7 @@ async function listen(server: net.Server, dir: string): Promise<{ target: string
   if (unixSocket) {
     fs.chmodSync(dir, 0o700);
     if (fs.existsSync(target)) {
-      if (!(await nothingListening(target))) throw new Error("another Claude for Firefox helper is already running");
+      if (!(await nothingListening(target))) throw new Error("another Latchkey helper is already running");
       fs.unlinkSync(target); // stale socket from a crashed helper
     }
   }

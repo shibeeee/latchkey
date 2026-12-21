@@ -1,137 +1,66 @@
-<div align="center">
+# Latchkey
 
-<img src="extension/static/icons/icon-128.png" width="88" alt="Claude for Firefox icon">
+Lets Claude use your own Firefox, one approved site at a time.
 
-# Claude for Firefox
+**Unofficial.** Latchkey is a personal, hardened fork of [Claude for Firefox](https://github.com/d7omdev/claude-for-firefox) by d7om (version 1.9.0, commit `e805a02`). It isn't affiliated with or endorsed by Anthropic, Mozilla or the original author. It isn't published anywhere: you build it and run it from this folder.
 
-**Let Claude use your own Firefox.** Open tabs, read pages, click, type, fill forms, drag, upload files and take screenshots, in the browser you already use, with your existing sign-ins. You always see what Claude is doing, and you can stop it with one click.
+## What's different from the original
 
-Works with Firefox, Zen, LibreWolf, Floorp and Waterfox, and with Claude Code or any MCP client.
+- **Reading asks too.** Claude needs your OK before it reads a page, not only before it acts. Until then it sees only the tab's site, never its title or full address.
+- **No free pass for Claude's own tabs.** They ask once per site, and again for every new site, including after a redirect, a link or a pop-up.
+- **Sensitive fields stay hidden.** Passwords, payment details and one-time codes are masked in page text and search, and painted over in screenshots.
+- **The installer keeps its hands off.** It stops if its name is already taken, and uninstall removes only what it created.
+- **Its own identity.** It has separate names, folders and settings, so it can sit next to the original.
 
-<sub>Unofficial project. Not affiliated with Anthropic or Mozilla.</sub>
+## Permission
 
-</div>
+| Tab | One OK covers | Until |
+|---|---|---|
+| You opened it | Reading and acting in that tab | The tab moves to another site |
+| Claude opened it | Reading and acting on that site in all of Claude's tabs | Firefox closes |
 
-![Claude searching Wikipedia in Firefox: an arrow cursor with a "Claude" tag, a soft orange glow around the page, and the "Claude is using this tab · Stop" bar at the bottom](docs/images/hero.png)
+A site is the scheme, host and port. Approvals are kept in memory only. The toolbar popup lists them, each with **Revoke**. If you say no, don't answer within a minute, or the page can't be identified, Claude is refused.
 
-## Why
+Claude can load pages in its own tabs, and close those tabs, without asking. **Stop** freezes Claude everywhere until you press **Resume**.
 
-- **Your real browser.** No separate profile, no headless Chrome. Claude works in the Firefox you're signed in to, with your extensions and cookies.
-- **You can see it.** A cursor with a Claude tag glides like a person's to every click and drag, a soft glow marks the tab Claude is working in, and a bar at the bottom says so.
-- **You stay in charge.** Claude can read any tab, but asks before acting in one you opened. One click on **Stop** freezes it everywhere.
-- **Nothing leaves your computer** except what Claude reads, which goes to your own Claude app. There's no server, no account and no tracking.
+## Build
+
+Needs [Bun](https://bun.sh) and [Node.js](https://nodejs.org) 18 or newer.
+
+```
+bun install --ignore-scripts
+bun run check      # typecheck, build, tests, web-ext lint
+```
 
 ## Install
 
-1. **Install the add-on** from [addons.mozilla.org](https://addons.mozilla.org/firefox/addon/claude-for-firefox/).
-2. **Install the helper** (needs [Node.js](https://nodejs.org) 18 or newer):
-   ```
-   npx claude-for-firefox install
-   ```
-   This registers the helper with Firefox (and Zen, LibreWolf, Floorp and Waterfox, if you have them) and adds it to Claude Code. There are no codes to copy and no ports to open.
-3. **Restart Claude Code.** The add-on's toolbar icon turns green **ON**. Then ask something like *"Open Wikipedia in Firefox and summarise today's featured article."*
+1. In this folder, run `node connector/dist/index.js install`. It lists what it set up.
+2. Add the `latchkey` MCP server to your Claude app, using the command or settings that step 1 prints. On macOS and Linux it's added to Claude Code for you.
+3. In Firefox, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick `extension/build/manifest.json`. Firefox removes temporary add-ons when it closes, so repeat this step each time.
+4. Restart your Claude app.
 
-The setup page opens by itself after you install the add-on. It shows live whether things are connected, and has a message you can paste into Claude Code so Claude runs the install for you.
+## Uninstall
 
-<p align="center"><img src="docs/images/setup.png" width="640" alt="Setup page: Waiting for Claude, with the install command and a Copy button"></p>
+1. In this folder, run `node connector/dist/index.js uninstall`.
+2. If it prints a `claude mcp remove latchkey` command, run it. In other apps, delete the `latchkey` entry from the MCP settings.
+3. Remove the add-on in `about:debugging`, or just close Firefox.
 
-**Using Claude Desktop or another MCP app?** The install command prints the exact settings to paste into that app's MCP config.
+## What can't be hidden
 
-**Uninstall:** `npx claude-for-firefox uninstall`, then remove the add-on from `about:addons`.
-
-## You stay in control
-
-### The bar
-
-While Claude works in a tab, a bar rises out of the bottom edge: **"Claude is using this tab"** with a **Stop** button. Minimise it to just the Claude logo whenever you like.
-
-<p align="center"><img src="docs/images/bar-morph.gif" width="520" alt="The bar morphing out of the bottom edge, minimising to the Claude logo, opening again and sinking away"></p>
-
-### Stop
-
-Press **Stop** and Claude is frozen in every tab immediately. That includes an action already halfway through. Claude is told you stopped it and to ask you how to continue. The toolbar icon shows a red **STOP** badge until you press **Resume**. Only a real click counts: Claude can't press Stop or Resume itself.
-
-### Permission per tab
-
-Claude can always **read** your tabs. To **act** in a tab you opened, it needs your OK first: the bar asks **"Claude wants to use this tab"** with **Allow** and **Don't allow**. Tabs Claude opens itself need no question. A permission lasts while the tab stays on the same site, and the toolbar popup lists every tab Claude may use, each with **Revoke**.
-
-<p align="center"><img src="docs/images/popup.png" width="300" alt="Toolbar popup: Connected, the tabs Claude may use with Revoke, Setup & help, and recent actions"></p>
-
-### Built-in limits
-
-- Claude can't type into password, payment or one-time-code fields. You fill those in.
-- It can only open web addresses, never links that launch apps or open local files.
-- If a page jumps to another site in the middle of an action, the action is stopped.
-- Pop-up questions ("Delete this item?") are answered **Cancel** by default, and only for two minutes after Claude acts. You can change this, or have them shown to you.
-- Secrets that look like tokens and passwords are blanked out in console and network logs. This is best effort.
-- If you allow the add-on in private windows, nothing about them is logged.
-
-## What Claude can do
-
-| | Tools |
-|---|---|
-| **Tabs** | `tabs_list`, `tab_open`, `tab_select`, `tab_close`, `navigate`, `resize_window`, `containers_list` |
-| **Read** | `screenshot`, `zoom` (sharp close-up of a region), `read_page`, `get_page_text`, `find` |
-| **Act** | `click`, `type`, `key`, `scroll`, `hover`, `drag`, `form_input`, `file_upload` |
-| **Debug** | `read_console_messages`, `read_network_requests` |
-| **Local files** | `open_local`: open a page from a folder you approved, such as a site you built |
-| **Speed** | `batch`: up to 20 of the above in one go, checked before any of them runs |
-| **Status** | `connection_status`, `wait` |
-
-### Containers and windows
-
-`tab_open` can open a tab in one of your containers, with that container's sign-ins, and in a new window instead of the one you're using. Ask something like *"Open my Personal container in a new window and check my GitHub notifications."* `containers_list` shows the containers you have, and `tabs_list` shows which container each tab is in. A new window can get a title prefix such as `[Claude] `, so your window manager can match it, for example a Hyprland rule `windowrule = float, title:^\[Claude\]`. Add-ons can't set a window's class or app id.
-
-Clicks and typing are simulated inside the page, so CSS-only hover menus don't open, and a few sites ignore simulated input.
-
-## Settings
-
-Most people never need these. Approved folders are a list you add to and remove from. File uploads are a separate switch, off by default.
-
-<p align="center"><img src="docs/images/options.png" width="560" alt="Advanced settings: local folders list with Add folder, uploads switch, permission per tab, and pop-up dialog choices"></p>
+Masking works on form fields. It can't recognise card numbers or codes that a page shows as ordinary text, draws on a canvas, puts in an image or PDF, logs to the console, or collects in a field with nothing to identify it. A page could also draw over the on-page permission prompt; the toolbar popup is the place to check what is really being asked.
 
 ## How it works
 
 ```
-Claude Code ── MCP (stdio) ──▶ helper ── private local socket ──▶ helper ── native messaging ──▶ add-on
-              (started by Claude)                          (started by Firefox)
+Claude ── MCP (stdio) ──▶ helper ── private local socket ──▶ helper ── native messaging ──▶ add-on
+         (started by Claude)                      (started by Firefox)
 ```
 
-- The **add-on** does the work in the page: the cursor, the bar, clicks and screenshots.
-- The **helper** is the `claude-for-firefox` npm package. It has no dependencies and runs twice: once started by Claude as an MCP server, and once started by Firefox through native messaging.
-- The two copies of the helper talk over a socket that only your user account can open, and they also check a private key. Firefox only lets this add-on start the helper.
-- Installing again restarts the helper by itself, with no browser restart needed.
+- `extension/` is the add-on (Manifest V2, TypeScript).
+- `connector/` is the helper: MCP server, native messaging host and installer. It has no runtime dependencies. See [its README](connector/README.md) for the tools.
 
-## Repository
+There is no server, account or tracking. What Claude reads goes to your own Claude app.
 
-| Folder | What |
-|---|---|
-| `extension/` | The add-on (Manifest V2). TypeScript in `src/`, pages, styles and icons in `static/`. |
-| `connector/` | The `claude-for-firefox` npm package: MCP server, native messaging host, installer. TypeScript in `src/`. |
+## Credits and license
 
-## Build from source
-
-Needs [Bun](https://bun.sh) and Node.js 18+.
-
-```
-bun install
-bun run check      # typecheck, build, tests, web-ext lint
-```
-
-- Load `extension/build/manifest.json` from `about:debugging` → This Firefox → Load Temporary Add-on. `bun run dev` in `extension/` rebuilds it when a file changes.
-- Install your local helper with `node connector/dist/index.js install`.
-- The add-on in `extension/build/` is bundled one file per entry with `bun build`, not minified. To package it for upload, run `bunx web-ext build --source-dir extension/build` from `extension/`.
-
-### Known limits
-
-- Snap and Flatpak builds of Firefox look for native messaging in a different place, and aren't supported yet.
-- Windows and macOS support is written, but so far it's only been tested on Linux.
-
-## Thanks
-
-- [Firefox MCP Connect](https://github.com/thriftshoppin/claude-firefox-bridge) by thriftshoppin, which this project started from.
-- [claude-in-firefox](https://github.com/llyfn/claude-in-firefox) by Taeyun Eom, for ideas behind several browser features.
-
-## License
-
-[MIT](LICENSE)
+[MIT](LICENSE). Based on Claude for Firefox by d7om, which started from [Firefox MCP Connect](https://github.com/thriftshoppin/claude-firefox-bridge) by thriftshoppin and took ideas from [claude-in-firefox](https://github.com/llyfn/claude-in-firefox) by Taeyun Eom. See [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES). "Claude" and "Firefox" are trademarks of their owners.

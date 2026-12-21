@@ -1,5 +1,5 @@
-export const INSTALL_COMMAND = "npx claude-for-firefox install";
-export const INSTALL_PROMPT = `Install Claude for Firefox for me by running: ${INSTALL_COMMAND} — then tell me to restart you.`;
+export const INSTALL_COMMAND = "node connector/dist/index.js install";
+export const INSTALL_PROMPT = `Install the Latchkey helper for me: in the Latchkey folder, run ${INSTALL_COMMAND}, add the MCP server it prints, then tell me to restart you.`;
 
 export type HostProblem = "" | "missing" | "lost" | "failed";
 

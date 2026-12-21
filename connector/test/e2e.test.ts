@@ -18,7 +18,7 @@ type Reply = { result: any; error?: unknown };
 
 function sandbox(t: TestContext) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "cff-e2e-"));
-  const env = { ...process.env, CLAUDE_FOR_FIREFOX_HOME: home };
+  const env = { ...process.env, LATCHKEY_HOME: home };
   fs.writeFileSync(path.join(home, "bridge-token"), "ab".repeat(32));
   if (!posix) fs.writeFileSync(path.join(home, "pipe-name"), `\\\\.\\pipe\\cff-test-${process.pid}-${Date.now()}\n`);
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -27,7 +27,7 @@ function sandbox(t: TestContext) {
 
 // Plays Firefox: speaks native messaging to `index.js host` and answers requests through `answer(msg)`.
 function fakeFirefox(t: TestContext, env: NodeJS.ProcessEnv, answer: Answer) {
-  const host = spawn(process.execPath, [INDEX, "host", "/some/manifest.json", "claude-for-firefox@d7om.dev"], { env, stdio: ["pipe", "pipe", "ignore"] });
+  const host = spawn(process.execPath, [INDEX, "host", "/some/manifest.json", "latchkey@personal.local"], { env, stdio: ["pipe", "pipe", "ignore"] });
   const seen: Msg[] = [];
   host.stdout.on("data", createDecoder((msg: Msg) => {
     if (msg.id == null) return;
@@ -77,12 +77,12 @@ test("without a host, tools explain how to get connected", async (t) => {
   const { env } = sandbox(t);
   const rpc = mcpClient(t, env);
   const init = await rpc("initialize", INIT);
-  assert.deepStrictEqual(init.result.serverInfo, { name: "firefox", title: "Claude for Firefox", version: "1.9.0" });
+  assert.deepStrictEqual(init.result.serverInfo, { name: "latchkey", title: "Latchkey", version: "1.9.0" });
   assert.strictEqual((await rpc("tools/list")).result.tools.length, 26);
 
   const status = JSON.parse(textOf(await rpc("tools/call", { name: "connection_status", arguments: {} })));
   assert.strictEqual(status.connected, false);
-  assert.match(status.advice, /npx claude-for-firefox install/);
+  assert.match(status.advice, /index\.js install/);
   const tabs = await rpc("tools/call", { name: "tabs_list", arguments: {} });
   assert.strictEqual(tabs.result.isError, true);
 
@@ -164,7 +164,7 @@ test("Stop: a call already waiting on Firefox fails the moment Stop is pressed",
 
 test("a helper told Stop is on at hello (add-on reconnect) starts stopped", async (t) => {
   const { env, home } = sandbox(t);
-  const host = spawn(process.execPath, [INDEX, "host", "/some/manifest.json", "claude-for-firefox@d7om.dev"], { env, stdio: ["pipe", "pipe", "ignore"] });
+  const host = spawn(process.execPath, [INDEX, "host", "/some/manifest.json", "latchkey@personal.local"], { env, stdio: ["pipe", "pipe", "ignore"] });
   t.after(() => host.kill());
   host.stdin.write(encode({ type: "hello", version: "1.9.0", stopped: true }));
   await waitFor(() => fs.existsSync(socketPath(home)));
@@ -176,7 +176,7 @@ test("a helper told Stop is on at hello (add-on reconnect) starts stopped", asyn
 
 test("connection_status reports whether the add-on asks before acting, from hello and later changes", async (t) => {
   const { env, home } = sandbox(t);
-  const host = spawn(process.execPath, [INDEX, "host", "/some/manifest.json", "claude-for-firefox@d7om.dev"], { env, stdio: ["pipe", "pipe", "ignore"] });
+  const host = spawn(process.execPath, [INDEX, "host", "/some/manifest.json", "latchkey@personal.local"], { env, stdio: ["pipe", "pipe", "ignore"] });
   t.after(() => host.kill());
   host.stdin.write(encode({ type: "hello", version: "1.9.0", stopped: false, ask: true }));
   await waitFor(() => fs.existsSync(socketPath(home)));
@@ -247,7 +247,7 @@ test("host refuses clients without the right token", async (t) => {
   const noHello = await rawClient(home, [{ id: 1, cmd: "tabs_list", args: {} }]);
   assert.match(noHello, /Not authorised/);
   const wrong = await rawClient(home, [{ type: "hello", token: "nope" }, { id: 1, cmd: "tabs_list", args: {} }]);
-  assert.match(wrong, /Run `npx claude-for-firefox install` again/);
+  assert.match(wrong, /Run `node connector\/dist\/index\.js install` in the Latchkey folder again/);
   assert.strictEqual(seen.length, 0, "nothing reached the add-on");
 });
 
@@ -280,7 +280,7 @@ test("a losing host leaves the winner's socket alone", async (t) => {
   const { env, home } = sandbox(t);
   fakeFirefox(t, env, () => null);
   await waitFor(() => fs.existsSync(socketPath(home)));
-  const loser = spawn(process.execPath, [INDEX, "host", "/m.json", "claude-for-firefox@d7om.dev"], { env, stdio: ["pipe", "ignore", "ignore"] });
+  const loser = spawn(process.execPath, [INDEX, "host", "/m.json", "latchkey@personal.local"], { env, stdio: ["pipe", "ignore", "ignore"] });
   assert.strictEqual(await new Promise((r) => loser.once("exit", r)), 1);
   assert.ok(fs.existsSync(socketPath(home)));
 });
@@ -316,7 +316,7 @@ test("install restarts a running host", async (t) => {
   const exited = new Promise((r) => host.once("exit", r));
   const moz = fs.mkdtempSync(path.join(os.tmpdir(), "cff-moz-"));
   t.after(() => fs.rmSync(moz, { recursive: true, force: true }));
-  const install = spawn(process.execPath, [INDEX, "install", "--no-claude"], { env: { ...env, CLAUDE_FOR_FIREFOX_MOZ_DIR: moz }, stdio: ["ignore", "pipe", "ignore"] });
+  const install = spawn(process.execPath, [INDEX, "install", "--no-claude"], { env: { ...env, LATCHKEY_MOZ_DIR: moz }, stdio: ["ignore", "pipe", "ignore"] });
   let out = "";
   install.stdout.on("data", (d) => (out += d));
   assert.strictEqual(await new Promise((r) => install.once("exit", r)), 0);

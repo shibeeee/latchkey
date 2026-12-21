@@ -68,7 +68,7 @@ export function createLocal(ask: (cmd: string, args: Record<string, unknown>) =>
     if (parts[1] !== "local" || parts.length < 5 || !safeEqual(parts[2] || "", key)) return deny(404, "Not found.");
     let cfg: LocalConfig;
     try { cfg = await config(); } catch { return deny(503, "Firefox isn't connected."); }
-    if (!cfg.enabled) return deny(403, "Local folders are turned off in the Claude for Firefox add-on.");
+    if (!cfg.enabled) return deny(403, "Local folders are turned off in the Latchkey add-on.");
     const found = resolveRequestedFile(resolveFolders(cfg.raw), parts);
     if (found.file === undefined) return deny(found.code, found.text);
     let st: fs.Stats;
