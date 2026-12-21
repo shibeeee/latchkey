@@ -85,7 +85,8 @@ test("install uses the default location under a fake HOME", (t) => {
   const s = sandbox(t);
   const env: NodeJS.ProcessEnv = { ...s.env };
   delete env.CLAUDE_FOR_FIREFOX_HOME;
-  env.XDG_DATA_HOME = path.join(s.root, "xdg");
+  // LOCALAPPDATA too: without it, this test wrote into the real app folder on Windows.
+  env.XDG_DATA_HOME = env.LOCALAPPDATA = path.join(s.root, "xdg");
   const r = spawnSync(process.execPath, [INDEX, "install", "--no-claude"], { env: { ...env, HOME: s.root }, encoding: "utf8" });
   assert.strictEqual(r.status, 0, r.stderr);
   assert.ok(fs.existsSync(path.join(s.root, "xdg", "claude-for-firefox", "bridge-token")));
