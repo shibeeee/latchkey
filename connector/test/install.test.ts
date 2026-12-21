@@ -10,9 +10,11 @@ const INDEX = path.join(__dirname, "..", "..", "dist", "index.js");
 function sandbox(t: TestContext) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cff-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const env = { ...process.env, CLAUDE_FOR_FIREFOX_HOME: path.join(root, "app"), CLAUDE_FOR_FIREFOX_MOZ_DIR: path.join(root, "moz") };
+  const env = { ...process.env, CLAUDE_FOR_FIREFOX_HOME: path.join(root, "app"), CLAUDE_FOR_FIREFOX_MOZ_DIR: path.join(root, "moz"), CLAUDE_CONFIG_DIR: path.join(root, "claude") };
+  fs.mkdirSync(env.CLAUDE_CONFIG_DIR);
   const run = (...args: string[]) => spawnSync(process.execPath, [INDEX, ...args], { env, encoding: "utf8" });
-  return { root, env, run, home: env.CLAUDE_FOR_FIREFOX_HOME, manifest: path.join(root, "moz", "claude_for_firefox.json") };
+  const config = path.join(env.CLAUDE_CONFIG_DIR, ".claude.json");
+  return { root, env, run, config, home: env.CLAUDE_FOR_FIREFOX_HOME, manifest: path.join(root, "moz", "claude_for_firefox.json") };
 }
 
 test("install writes the app copy, launcher and manifest", (t) => {
@@ -107,6 +109,69 @@ test("forks get a manifest only when their profile folder exists", { skip: proce
 
   run("uninstall", "--no-claude");
   for (const d of [".mozilla", ".zen"]) assert.ok(!fs.existsSync(path.join(home, d, "native-messaging-hosts", "claude_for_firefox.json")), d);
+});
+
+const OTHERS = { firefox: { command: "npx", args: ["someone-elses-firefox"] }, github: { command: "gh-mcp" } };
+
+test("a server with our name that isn't ours stops the install before anything is written", (t) => {
+  for (const [text, reason] of [
+    [JSON.stringify({ mcpServers: { ...OTHERS, latchkey: { command: "node", args: ["/elsewhere/index.js"] } } }), /already has an MCP server named "latchkey"/],
+    [JSON.stringify({ mcpServers: { latchkey: { type: "http", url: "https://example.com" } } }), /already has an MCP server named "latchkey"/],
+    ["{ not json", /Couldn't read/],
+  ] as const) {
+    const s = sandbox(t);
+    fs.writeFileSync(s.config, text);
+    const r = s.run("install");
+    assert.strictEqual(r.status, 1, r.stdout);
+    assert.match(r.stderr, reason);
+    assert.match(r.stderr, /Nothing was changed/);
+    assert.strictEqual(fs.readFileSync(s.config, "utf8"), text);
+    assert.ok(!fs.existsSync(s.home) && !fs.existsSync(s.manifest));
+  }
+});
+
+test("other MCP servers, including one named firefox, are left alone by install and uninstall", { skip: process.platform !== "win32" }, (t) => {
+  const s = sandbox(t);
+  const text = JSON.stringify({ mcpServers: OTHERS });
+  fs.writeFileSync(s.config, text);
+  const r = s.run("install");
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.match(r.stdout, /claude mcp add latchkey -s user/);
+  assert.doesNotMatch(r.stdout, /mcp (add|remove) firefox|"firefox":/);
+  const u = s.run("uninstall");
+  assert.strictEqual(u.status, 0, u.stderr);
+  assert.doesNotMatch(u.stdout, /mcp remove/);
+  assert.strictEqual(fs.readFileSync(s.config, "utf8"), text);
+});
+
+test("our own server entry allows a reinstall, and uninstall says how to remove it", { skip: process.platform !== "win32" }, (t) => {
+  const s = sandbox(t);
+  fs.writeFileSync(s.config, JSON.stringify({ mcpServers: { ...OTHERS, latchkey: { command: process.execPath, args: [path.join(s.home, "app", "dist", "index.js")] } } }));
+  assert.strictEqual(s.run("install").status, 0);
+  assert.match(s.run("uninstall").stdout, /claude mcp remove latchkey -s user/);
+});
+
+test("uninstall leaves a server with our name that isn't ours", (t) => {
+  const s = sandbox(t);
+  s.run("install", "--no-claude");
+  fs.writeFileSync(s.config, JSON.stringify({ mcpServers: { latchkey: { command: "node", args: ["/elsewhere/index.js"] } } }));
+  const r = s.run("uninstall");
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stdout, /mcp remove/);
+  assert.match(r.stdout, /wasn't set up by this copy, so it was left alone/);
+});
+
+test("a Firefox helper file that belongs to another copy is neither replaced nor removed", (t) => {
+  const s = sandbox(t);
+  fs.mkdirSync(path.dirname(s.manifest));
+  const text = JSON.stringify({ name: "other", path: "/elsewhere/host.sh" });
+  fs.writeFileSync(s.manifest, text);
+  const r = s.run("install", "--no-claude");
+  assert.strictEqual(r.status, 1, r.stdout);
+  assert.match(r.stderr, /belongs to another copy.*Nothing was changed/s);
+  assert.ok(!fs.existsSync(s.home));
+  assert.strictEqual(s.run("uninstall", "--no-claude").status, 0);
+  assert.strictEqual(fs.readFileSync(s.manifest, "utf8"), text);
 });
 
 test("--help and unknown commands", (t) => {

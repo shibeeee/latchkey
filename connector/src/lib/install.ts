@@ -4,7 +4,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import net from "node:net";
 import { spawnSync } from "node:child_process";
-import { VERSION, HOST_NAME, EXTENSION_ID } from "./config";
+import { VERSION, HOST_NAME, EXTENSION_ID, MCP_NAME } from "./config";
 import { appDir, manifestTargets, checkAppDir, tokenFile, readToken, endpoint } from "./paths";
 
 const WIN = process.platform === "win32";
@@ -28,13 +28,16 @@ const shQuote = (s: string): string => `'${s.replace(/'/g, "'\\''")}'`;
 
 const batEsc = (s: string): string => s.replace(/%/g, "%%");
 
+const launcherFile = (dir: string): string => path.join(dir, WIN ? "host.bat" : "host.sh");
+const entryFile = (dir: string): string => path.join(dir, "app", "dist", "index.js");
+const samePath = (a: unknown, b: string): boolean => typeof a === "string" && (WIN ? path.resolve(a).toLowerCase() === b.toLowerCase() : path.resolve(a) === b);
+
 function writeLauncher(dir: string, entry: string): string {
+  const file = launcherFile(dir);
   if (WIN) {
-    const file = path.join(dir, "host.bat");
     fs.writeFileSync(file, `@echo off\r\n"${batEsc(process.execPath)}" "${batEsc(entry)}" host %*\r\n`);
     return file;
   }
-  const file = path.join(dir, "host.sh");
   fs.writeFileSync(file, `#!/bin/sh\nexec ${shQuote(process.execPath)} ${shQuote(entry)} host "$@"\n`, { mode: 0o755 });
   fs.chmodSync(file, 0o755);
   return file;
@@ -71,15 +74,52 @@ function stopRunningHost(dir: string): Promise<void> {
 
 const reg = (): string => path.join(process.env.SystemRoot || "C:\\Windows", "System32", "reg.exe");
 
+// The registry is only searched, never parsed: reg.exe prints names with accents in an encoding that can't be compared.
+const useRegistry = WIN && !process.env.CLAUDE_FOR_FIREFOX_MOZ_DIR;
+const regFinds = (...args: string[]): boolean => spawnSync(reg(), ["query", REG_KEY, ...args], { stdio: "ignore", cwd: os.tmpdir() }).status === 0;
+const regIsOurs = (file: string): boolean => regFinds("/d", "/e", "/f", file);
+
+const manifestFile = (target: string): string => path.join(target, `${HOST_NAME}.json`);
+
+function manifestIsOurs(file: string, dir: string): boolean {
+  try { return samePath((JSON.parse(fs.readFileSync(file, "utf8")) as { path?: unknown }).path, launcherFile(dir)); } catch { return false; }
+}
+
+const claudeConfig = (): string => path.join(process.env.CLAUDE_CONFIG_DIR || os.homedir(), ".claude.json");
+
+// Who holds our name among the user's own servers in Claude Code. Reads its settings, never writes them.
+function serverOwner(dir: string): "nobody" | "us" | "someone else" | "unknown" {
+  let text: string;
+  try { text = fs.readFileSync(claudeConfig(), "utf8"); } catch (e) { return (e as NodeJS.ErrnoException).code === "ENOENT" ? "nobody" : "unknown"; }
+  try {
+    const servers = (JSON.parse(text.replace(/^\uFEFF/, "")) as { mcpServers?: Record<string, { args?: unknown }> }).mcpServers ?? {};
+    if (!Object.hasOwn(servers, MCP_NAME)) return "nobody";
+    const args = servers[MCP_NAME]?.args;
+    return Array.isArray(args) && samePath(args[0], entryFile(dir)) ? "us" : "someone else";
+  } catch { return "unknown"; }
+}
+
+// Runs before anything is written, so a conflict leaves the computer exactly as it was.
+function assertNoConflict(dir: string, withClaude: boolean): void {
+  const targets = manifestTargets({ appFolder: dir }).map((t) => manifestFile(t.dir));
+  const taken = targets.find((f) => fs.existsSync(f) && !manifestIsOurs(f, dir));
+  if (taken) throw new Error(`${taken} belongs to another copy of this helper. Uninstall that copy first. Nothing was changed.`);
+  if (useRegistry && regFinds() && !regIsOurs(targets[0]!)) throw new Error(`The registry key ${REG_KEY} belongs to another copy of this helper. Uninstall that copy first. Nothing was changed.`);
+  if (!withClaude) return;
+  const owner = serverOwner(dir);
+  if (owner === "someone else") throw new Error(`Claude Code already has an MCP server named "${MCP_NAME}" that this copy didn't add. Rename or remove it yourself, or install with --no-claude. Nothing was changed.`);
+  if (owner === "unknown") throw new Error(`Couldn't read ${claudeConfig()} to check for an MCP server named "${MCP_NAME}". Fix that file, or install with --no-claude. Nothing was changed.`);
+}
+
 function writeManifests(dir: string, launcher: string): { name: string; file: string }[] {
   const manifest = { name: HOST_NAME, description: "Claude for Firefox", path: launcher, type: "stdio", allowed_extensions: [EXTENSION_ID] };
   const written = manifestTargets({ appFolder: dir }).map(({ name, dir: target }) => {
     fs.mkdirSync(target, { recursive: true });
-    const file = path.join(target, `${HOST_NAME}.json`);
+    const file = manifestFile(target);
     fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
     return { name, file };
   });
-  if (WIN && !process.env.CLAUDE_FOR_FIREFOX_MOZ_DIR) {
+  if (useRegistry) {
     const r = spawnSync(reg(), ["add", REG_KEY, "/ve", "/t", "REG_SZ", "/d", written[0]!.file, "/f"], { stdio: "ignore", cwd: dir });
     if (r.status !== 0) throw new Error("Couldn't register the helper with Firefox in the Windows registry.");
   }
@@ -89,7 +129,7 @@ function writeManifests(dir: string, launcher: string): { name: string; file: st
 // No shell on Windows (claude there is a .cmd file), so the command is printed for the user instead of run.
 const claude = (args: string[], dir: string) => spawnSync("claude", args, { stdio: "ignore", cwd: fs.existsSync(dir) ? dir : os.tmpdir() });
 const claudeAvailable = (dir: string): boolean => { const r = claude(["--version"], dir); return !r.error && r.status === 0; };
-const addCommand = (entry: string): string => `claude mcp add firefox -s user -- "${process.execPath}" "${entry}"`;
+const addCommand = (entry: string): string => `claude mcp add ${MCP_NAME} -s user -- "${process.execPath}" "${entry}"`;
 
 function registerWithClaude(dir: string, entry: string): void {
   if (WIN) return out("Add it to Claude Code by running this in a terminal:\n\n  " + addCommand(entry) + "\n");
@@ -97,8 +137,8 @@ function registerWithClaude(dir: string, entry: string): void {
     out("Claude Code wasn't found on this computer. When you have it, run:\n\n  " + addCommand(entry) + "\n");
     return;
   }
-  claude(["mcp", "remove", "firefox", "-s", "user"], dir);
-  const r = claude(["mcp", "add", "firefox", "-s", "user", "--", process.execPath, entry], dir);
+  if (serverOwner(dir) === "us") claude(["mcp", "remove", MCP_NAME, "-s", "user"], dir);
+  const r = claude(["mcp", "add", MCP_NAME, "-s", "user", "--", process.execPath, entry], dir);
   if (r.status === 0) out("Added Claude for Firefox to Claude Code.");
   else out("Couldn't add it to Claude Code automatically. Run this yourself:\n\n  " + addCommand(entry) + "\n");
 }
@@ -108,6 +148,7 @@ export interface InstallOptions { claude?: boolean }
 export async function install({ claude: withClaude = true }: InstallOptions = {}): Promise<void> {
   const dir = appDir();
   checkAppDir(dir);
+  assertNoConflict(dir, withClaude);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   if (!WIN) fs.chmodSync(dir, 0o700);
   const entry = path.join(copyApp(dir), "dist", "index.js");
@@ -122,7 +163,7 @@ export async function install({ claude: withClaude = true }: InstallOptions = {}
 }
 
 function summary(entry: string, withClaude: boolean): string {
-  const json = JSON.stringify({ mcpServers: { firefox: { command: process.execPath, args: [entry] } } }, null, 2);
+  const json = JSON.stringify({ mcpServers: { [MCP_NAME]: { command: process.execPath, args: [entry] } } }, null, 2);
   return [
     "All done. What's left:",
     "  1. If Firefox is open, it reconnects by itself in a few seconds.",
@@ -138,11 +179,16 @@ const OWN_ENTRIES = ["app", "bridge.sock", "bridge-token", "pipe-name", "host.sh
 export function uninstall({ claude: withClaude = true }: InstallOptions = {}): void {
   const dir = appDir();
   checkAppDir(dir);
-  if (WIN && !process.env.CLAUDE_FOR_FIREFOX_MOZ_DIR) spawnSync(reg(), ["delete", REG_KEY, "/f"], { stdio: "ignore", cwd: fs.existsSync(dir) ? dir : os.tmpdir() });
-  for (const { dir: target } of manifestTargets({ all: true, appFolder: dir })) fs.rmSync(path.join(target, `${HOST_NAME}.json`), { force: true });
+  if (useRegistry && regIsOurs(manifestFile(manifestTargets({ appFolder: dir })[0]!.dir))) spawnSync(reg(), ["delete", REG_KEY, "/f"], { stdio: "ignore", cwd: fs.existsSync(dir) ? dir : os.tmpdir() });
+  for (const { dir: target } of manifestTargets({ all: true, appFolder: dir })) {
+    if (manifestIsOurs(manifestFile(target), dir)) fs.rmSync(manifestFile(target), { force: true });
+  }
   if (withClaude) {
-    if (WIN) out("To remove it from Claude Code, run:\n\n  claude mcp remove firefox -s user\n");
-    else if (claudeAvailable(dir)) claude(["mcp", "remove", "firefox", "-s", "user"], dir);
+    const owner = serverOwner(dir);
+    const command = `claude mcp remove ${MCP_NAME} -s user`;
+    if (owner === "someone else") out(`The MCP server named "${MCP_NAME}" in Claude Code wasn't set up by this copy, so it was left alone.\n`);
+    else if (owner === "unknown") out(`Couldn't read ${claudeConfig()}, so Claude Code's settings were left alone. If "${MCP_NAME}" is still listed there, run:\n\n  ${command}\n`);
+    else if (owner === "us" && (WIN || !claudeAvailable(dir) || claude(["mcp", "remove", MCP_NAME, "-s", "user"], dir).status !== 0)) out(`To remove it from Claude Code, run:\n\n  ${command}\n`);
   }
   for (const name of OWN_ENTRIES) {
     try { fs.rmSync(path.join(dir, name), { recursive: true, force: true }); } catch (e) { out(`Couldn't remove ${path.join(dir, name)}: ${(e as Error).message}`); }
