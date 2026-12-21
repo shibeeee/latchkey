@@ -3,6 +3,7 @@ import type { AuditEntry, BridgeStatus, HostProblem } from "./setup";
 import { createNetworkLog, statusProblem, type NetEvent, type NetworkQuery } from "./lib/network";
 import { loadUploads } from "./lib/upload";
 import { originOf } from "./lib/origin";
+import { coverBoxes, sameLayout, toImage, type Box, type FrameScan } from "./lib/sensitive";
 import { createApprovals } from "./lib/approval";
 import { ACTING_ON_TAB, READING_TAB, createPrompter, refusalFor, siteLabel } from "./lib/ask";
 import { STOPPED_MESSAGE, applyStopAction, isStopAction, stopRefusal } from "./lib/stop";
@@ -546,6 +547,48 @@ async function assertUnchanged(before: browser.tabs.Tab): Promise<void> {
   if (!now || now.url !== before.url) throw new Error("The tab changed during the screenshot. Try again.");
 }
 
+// Frames that can't be reached are simply missing from the answer, and get covered whole.
+async function scanFrames(tab: browser.tabs.Tab): Promise<FrameScan[]> {
+  const id = idOf(tab);
+  const run = async (allFrames: boolean): Promise<FrameScan[]> => {
+    const where = { allFrames, matchAboutBlank: true, runAt: "document_start" as const };
+    await browser.tabs.executeScript(id, { file: "scan.js", ...where });
+    return ((await browser.tabs.executeScript(id, { code: "window.__claudeScan()", ...where })) as (FrameScan | undefined)[]).filter((s): s is FrameScan => !!s);
+  };
+  return run(true).catch(() => run(false)).catch(() => []);
+}
+
+const CAPTURE_TRIES = 3;
+
+// Captures the tab, and says which parts to paint over. The fields are measured before and after: if they can't be
+// placed, or the page scrolled in between, the picture is thrown away.
+async function capture(tab: browser.tabs.Tab, options: browser.extensionTypes.ImageDetails): Promise<{ bmp: ImageBitmap; boxes: Box[] }> {
+  for (let i = 0; i < CAPTURE_TRIES; i++) {
+    const before = await scanFrames(tab);
+    const dataUrl = await browser.tabs.captureTab(idOf(tab), options);
+    const after = await scanFrames(tab);
+    await assertUnchanged(tab);
+    const [a, b] = [before, after].map((s) => s.find((f) => f.frame === 0));
+    const [was, is] = [coverBoxes(before), coverBoxes(after)];
+    if (!a || !b || !was || !is) continue;
+    if (a.doc !== b.doc || (askBeforeActing && a.origin !== originOf(tab.url))) throw new Error("The tab changed during the screenshot. Try again.");
+    const boxes = [...was, ...is];
+    if (boxes.length && (!sameLayout(a, b) || a.scale !== 1)) continue;
+    return { bmp: await createImageBitmap(await (await fetch(dataUrl)).blob()), boxes };
+  }
+  throw new Error("No screenshot was taken: the page has password or payment fields that couldn't be hidden reliably (it was moving, zoomed in with a pinch, or couldn't be inspected). Try again, or use read_page.");
+}
+
+async function paint(bmp: ImageBitmap, boxes: Box[], region: Box, width: number, height: number): Promise<string> {
+  const canvas = new OffscreenCanvas(width, height);
+  const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bmp, 0, 0, width, height);
+  ctx.fillStyle = "#777";
+  for (const b of boxes) ctx.fillRect(...toImage(b, region, width / region.width, height / region.height));
+  return blobToBase64(await canvas.convertToBlob({ type: "image/png" }));
+}
+
 function sendToPage(tab: browser.tabs.Tab, cmd: string, args: unknown): void {
   browser.tabs.sendMessage(idOf(tab), { __claude: true, cmd, args }, { frameId: 0 }).catch(() => {});
 }
@@ -644,14 +687,8 @@ const commands: Record<string, Command> = {
   async screenshot({ tabId }) {
     const { tab, width, height } = await readyForCapture(tabId);
     await sleep(60);
-    const dataUrl = await browser.tabs.captureTab(idOf(tab), { format: "png" });
-    await assertUnchanged(tab);
-    const bmp = await createImageBitmap(await (await fetch(dataUrl)).blob());
-    const canvas = new OffscreenCanvas(width, height);
-    const ctx = canvas.getContext("2d")!;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(bmp, 0, 0, width, height);
-    const data = await blobToBase64(await canvas.convertToBlob({ type: "image/png" }));
+    const { bmp, boxes } = await capture(tab, { format: "png" });
+    const data = await paint(bmp, boxes, { x: 0, y: 0, width, height }, width, height);
     return { data, width, height, tabId: tab.id, url: tab.url };
   },
 
@@ -666,14 +703,13 @@ const commands: Record<string, Command> = {
     const px = Math.min((scale as number | undefined) ?? fit, ZOOM_MAX_SIDE / Math.max(w, h));
     await sleep(60);
     // rect is relative to the document, not the viewport
-    const dataUrl = await browser.tabs.captureTab(idOf(tab), {
+    const { bmp, boxes } = await capture(tab, {
       format: "png", rect: { x: left + scrollX, y: top + scrollY, width: w, height: h }, scale: px,
     });
-    await assertUnchanged(tab);
-    const bmp = await createImageBitmap(await (await fetch(dataUrl)).blob());
     const region = { x: left, y: top, width: w, height: h };
+    const data = await paint(bmp, boxes, region, bmp.width, bmp.height);
     sendToPage(tab, "flash_region", region);
-    return { data: dataUrl.split(",")[1] ?? "", region, outWidth: bmp.width, outHeight: bmp.height, tabId: tab.id, url: tab.url };
+    return { data, region, outWidth: bmp.width, outHeight: bmp.height, tabId: tab.id, url: tab.url };
   },
 
   async resize_window({ tabId, width, height }) {

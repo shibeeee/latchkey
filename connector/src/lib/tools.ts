@@ -83,7 +83,7 @@ const RAW_TOOLS: Tool[] = [
   },
   {
     name: "screenshot", title: "Screenshot",
-    description: "Capture the visible part of a tab as a PNG. Image pixels equal CSS pixels, so coordinates can be passed to click and scroll. Capturing a background tab makes it the active tab first.",
+    description: "Capture the visible part of a tab as a PNG. Image pixels equal CSS pixels, so coordinates can be passed to click and scroll. Capturing a background tab makes it the active tab first. Password and payment fields, and frames holding them, are painted over in grey.",
     inputSchema: obj({ tabId: tabIdProp }), annotations: hints(true, false, false),
   },
   {

@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 const root = join(import.meta.dir, "..");
 const out = join(root, "build");
-const entries = ["background", "content", "overlay", "hooks", "popup", "options", "setup-page"];
+const entries = ["background", "content", "overlay", "scan", "hooks", "popup", "options", "setup-page"];
 
 // One plain, unminified script per entry: the add-on loads each file as is (and content/overlay are injected one by
 // one), so nothing may be shared through chunks.

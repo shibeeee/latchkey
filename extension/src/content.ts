@@ -1,6 +1,7 @@
 /* Claude Firefox Bridge: content script, injected on demand. */
 import { originOf } from "./lib/origin";
 import { STOPPED_MESSAGE } from "./lib/stop";
+import { everyElement, isSensitive } from "./lib/sensitive";
 import { uploadProblem, uploadSummary, type UploadFile } from "./lib/upload";
 
 (() => {
@@ -58,6 +59,38 @@ import { uploadProblem, uploadSummary, type UploadFile } from "./lib/upload";
     return true;
   }
 
+  // The page's sensitive fields, worked out once per command. Their contents never leave this script.
+  let secrets: HTMLElement[] | null = null;
+  const secretList = (): HTMLElement[] => (secrets ??= [...everyElement(document)].filter(isSensitive));
+  const inSecret = (el: Element): boolean => secretList().some((s) => s === el || s.contains(el));
+
+  function secretText(el: HTMLElement): string {
+    const s = secretList().find((x) => x === el || x.contains(el)) ?? el;
+    return (["INPUT", "TEXTAREA", "SELECT"].includes(s.tagName) ? (s as HTMLInputElement).value : s.textContent ?? "").trim();
+  }
+
+  // innerText without what is inside sensitive fields. The plain property is used whenever there are none inside.
+  function textOf(el: HTMLElement): string {
+    if (!secretList().some((s) => s === el || el.contains(s) || s.contains(el))) return el.innerText ?? "";
+    let out = "";
+    const walk = (n: Node): void => {
+      if (n.nodeType === 3) { out += (n as Text).data; return; }
+      if (n.nodeType !== 1) return;
+      const e = n as HTMLElement;
+      if (SKIP_TAGS.has(e.tagName.toUpperCase()) || ["TEXTAREA", "SELECT"].includes(e.tagName)) return;
+      if (e.tagName === "BR") { out += "\n"; return; }
+      const cs = getComputedStyle(e);
+      if (cs.display === "none" || cs.visibility === "hidden") return;
+      if (inSecret(e)) { if (secretText(e)) out += " •••• "; return; }
+      const block = !/^(inline|contents)/.test(cs.display);
+      if (block) out += "\n";
+      for (const c of e.childNodes) walk(c);
+      if (block) out += "\n";
+    };
+    walk(el);
+    return out;
+  }
+
   const INTERACTIVE_SEL = [
     "a[href]", "a", "button", "input:not([type=hidden])", "select", "textarea", "summary",
     "[role=button]", "[role=link]", "[role=tab]", "[role=menuitem]", "[role=checkbox]",
@@ -101,26 +134,33 @@ import { uploadProblem, uploadSummary, type UploadFile } from "./lib/upload";
 
   function nameOf(el: HTMLElement): string {
     const field = el as HTMLInputElement;
+    const secret = inSecret(el);
     let n: string | null | undefined = el.getAttribute("aria-label");
     if (!n) {
       const lb = el.getAttribute("aria-labelledby");
-      if (lb) n = lb.split(/\s+/).map((id) => document.getElementById(id)?.innerText || "").join(" ");
+      if (lb) n = lb.split(/\s+/).map((id) => { const e = document.getElementById(id); return e ? textOf(e) : ""; }).join(" ");
     }
-    if (!n && !["INPUT", "SELECT", "TEXTAREA"].includes(el.tagName)) n = el.innerText;
+    if (!n && !secret && !["INPUT", "SELECT", "TEXTAREA"].includes(el.tagName)) n = textOf(el);
     if (!n && el.tagName === "INPUT" && ["button", "submit", "reset"].includes(field.type)) n = field.value;
-    if (!n && field.labels && field.labels.length) n = field.labels[0]?.innerText;
+    if (!n && field.labels && field.labels.length) n = textOf(field.labels[0]!);
     if (!n) n = el.getAttribute("placeholder");
     if (!n) n = el.getAttribute("title");
     if (!n) n = el.getAttribute("alt");
-    return clean(n);
+    return clean(secret && repeats(el, n) ? "" : n);
+  }
+
+  // Some pages copy a field's value into its label or title.
+  function repeats(el: HTMLElement, s: string | null | undefined): boolean {
+    const v = secretText(el);
+    return !!v && !!s && s.includes(v);
   }
 
   function valueOf(el: HTMLElement): string {
     const field = el as HTMLInputElement;
+    if (inSecret(el)) return secretText(el) ? "••••" : "";
     if (el.tagName === "INPUT") {
       const t = (field.type || "").toLowerCase();
       if (t === "checkbox" || t === "radio") return field.checked ? "checked" : "unchecked";
-      if (t === "password") return field.value ? "••••" : "";
       if (["button", "submit", "reset"].includes(t)) return "";
       return clean(field.value, 60);
     }
@@ -180,7 +220,7 @@ import { uploadProblem, uploadSummary, type UploadFile } from "./lib/upload";
   }
 
   function get_page_text({ max_chars = 20000 }: { max_chars?: number }): string {
-    const t = (document.body?.innerText || "").replace(/[ \t\f\v ]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
+    const t = (document.body ? textOf(document.body) : "").replace(/[ \t\f\v ]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
     return t.length > max_chars ? t.slice(0, max_chars) + `\n… [truncated, ${t.length} chars total]` : t;
   }
 
@@ -192,12 +232,15 @@ import { uploadProblem, uploadSummary, type UploadFile } from "./lib/upload";
     for (const el of allElements(document.body)) {
       if (SKIP_TAGS.has(el.tagName.toUpperCase())) continue;
       if (!isVisible(el)) continue;
-      let matched = attrs.some((a) => (el.getAttribute(a) || "").toLowerCase().includes(q));
-      if (!matched) {
-        const txt = (el.innerText || "").toLowerCase();
+      // A match on what a sensitive field holds would let its value be guessed piece by piece.
+      const secret = inSecret(el);
+      const attr = (a: string): string => (secret && (a === "value" || repeats(el, el.getAttribute(a))) ? "" : el.getAttribute(a) || "");
+      let matched = attrs.some((a) => attr(a).toLowerCase().includes(q));
+      if (!matched && !secret) {
+        const txt = textOf(el).toLowerCase();
         if (txt.includes(q)) {
           // keep the deepest match unless the element is interactive
-          const childHas = ([...el.children] as HTMLElement[]).some((c) => (c.innerText || "").toLowerCase().includes(q));
+          const childHas = ([...el.children] as HTMLElement[]).some((c) => textOf(c).toLowerCase().includes(q));
           matched = isInteractive(el) || !childHas;
         }
       }
@@ -303,40 +346,6 @@ import { uploadProblem, uploadSummary, type UploadFile } from "./lib/upload";
     one(1);
     if (args.double && button === 0) { one(2); mouse(el, "dblclick", x, y, 0, { detail: 2 }); }
     return `clicked ${roleOf(el)} "${nameOf(el)}" at ${x},${y}${args.double ? " (double)" : ""}${button === 2 ? " (right)" : ""}`;
-  }
-
-  // Fields Claude must never type into: passwords, payment details and one-time codes. Detected from the field's
-  // type, autocomplete, masking, and its name, id, label, placeholder and ARIA text. Best effort: a page can still
-  // disguise a field, so the skill also tells Claude to leave these to the user.
-  const SENSITIVE_HINT = new RegExp([
-    "\\bpass(word|wd|code|phrase)?\\b", "\\bpin\\b", "\\bcard ?(number|no|num)\\b", "\\bcc ?(number|num|csc|cvc|cvv|exp)",
-    "\\bcvv2?\\b", "\\bcvc\\b", "\\bcsc\\b", "security ?code", "\\bexp(iry|iration)?( date| month| year)?\\b",
-    "\\botp\\b", "one ?time ?(code|pass)", "verification ?code", "auth(entication)? ?code", "\\b2fa\\b", "\\bmfa\\b",
-    "\\bssn\\b", "social security", "\\biban\\b", "routing ?number", "account ?number",
-  ].join("|"), "i");
-
-  function hintText(el: HTMLElement): string {
-    const parts = ["name", "id", "autocomplete", "aria-label", "placeholder", "title"].map((a) => el.getAttribute(a) || "");
-    try { const labels = (el as HTMLInputElement).labels; if (labels) for (const l of labels) parts.push(l.textContent || ""); } catch { /* not labelable */ }
-    const lb = el.getAttribute("aria-labelledby");
-    if (lb) for (const id of lb.split(/\s+/)) parts.push(((el.getRootNode() as Document | ShadowRoot).getElementById?.(id) || document.getElementById(id))?.textContent || "");
-    // "cardNumber", "card_number" and "card-number" all become "card number"
-    return parts.join(" ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_\-.[\]]+/g, " ").slice(0, 2000);
-  }
-
-  function isSensitive(el: HTMLElement | null): boolean {
-    if (!el || !el.getAttribute) return false;
-    const type = (el.getAttribute("type") || "").toLowerCase();
-    const ac = (el.getAttribute("autocomplete") || "").toLowerCase();
-    if (el.tagName === "INPUT" && type === "password") return true;
-    if (/\bcc-|one-time-code|current-password|new-password/.test(ac)) return true;
-    try {
-      const masking = getComputedStyle(el).getPropertyValue("-webkit-text-security");
-      if (masking && masking !== "none") return true; // a text field drawn as dots, like a password
-    } catch { /* ignore */ }
-    const editable = el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable ||
-      (el.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "reset", "file", "image", "range", "color", "hidden"].includes(type));
-    return editable && SENSITIVE_HINT.test(hintText(el));
   }
 
   function deepActive(): HTMLElement | null {
@@ -682,6 +691,7 @@ import { uploadProblem, uploadSummary, type UploadFile } from "./lib/upload";
 
   browser.runtime.onMessage.addListener(async (msg: { __claude?: boolean; cmd: string; args?: unknown } | undefined) => {
     if (!msg || !msg.__claude) return undefined;
+    secrets = null;
     try {
       const fn = Object.hasOwn(handlerTable, msg.cmd) ? handlerTable[msg.cmd] : null;
       if (!fn) throw new Error(`Unknown page command ${msg.cmd}`);

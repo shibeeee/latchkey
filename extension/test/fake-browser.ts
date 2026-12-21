@@ -1,5 +1,7 @@
 // A stand-in for the parts of Firefox that background.ts uses, so its commands can be driven end to end:
 // a request goes in through the native port, the answer comes back out of it.
+import { originOf } from "../src/lib/origin";
+
 type Fn = (...a: never[]) => unknown;
 
 function event() {
@@ -35,7 +37,7 @@ export async function startBackground(settings: Record<string, unknown> = {}) {
   // What the page script answers. Tests replace it to move the tab, press Stop and so on in the middle of a command.
   const page: { answer: (tabId: number, msg: PageMessage) => unknown; scan: (tabId: number) => unknown[]; redirects: Map<string, string> } = {
     answer: (tabId, msg) => ({ ok: true, result: `${msg.cmd} on ${tabs.get(tabId)?.url}` }),
-    scan: () => [{ frame: 0, doc: "d1", origin: "", scale: 1, width: 100, height: 50, scrollX: 0, scrollY: 0, boxes: [], frames: [] }],
+    scan: (tabId) => [{ frame: 0, doc: "d1", origin: originOf(tabs.get(tabId)?.url), scale: 1, width: 100, height: 50, scrollX: 0, scrollY: 0, secret: false, boxes: [], frames: [] }],
     redirects: new Map(),
   };
 

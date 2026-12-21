@@ -23,6 +23,8 @@ interface Window {
   __claudeBridgeLoaded?: boolean;
   /** Set by overlay.ts, which is injected before content.ts. */
   __claudeOverlay?: ClaudeOverlay;
+  /** Set by scan.ts in every frame, for screenshots. */
+  __claudeScan?: () => import("./lib/sensitive").FrameScan;
   /** Set by hooks.ts, which is registered at document_start and may also be injected late. */
   __claudeHooksLoaded?: boolean;
   /** Firefox only: the page's own window object, without Xray wrappers. */
