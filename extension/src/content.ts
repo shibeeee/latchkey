@@ -16,6 +16,7 @@ import { uploadProblem, uploadSummary, type UploadFile } from "./lib/upload";
   const refs = new Map<string, HTMLElement>(); // "r12" -> Element
   const refOf = new WeakMap<Element, string>(); // Element -> "r12"
   let refCounter = 0;
+  let revocations = 0; // goes up when the user takes the permission back
 
   interface Target { ref?: string; x?: number; y?: number }
   interface Guarded { _expectHost?: string }
@@ -223,8 +224,9 @@ import { uploadProblem, uploadSummary, type UploadFile } from "./lib/upload";
 
   const NOT_THE_BAR = "That is Claude's own control bar (Stop / Resume). Only the user can use it.";
 
-  function assertRunning(): void {
+  function assertRunning(since = revocations): void {
     if (overlay.isStopped()) throw new Error(STOPPED_MESSAGE);
+    if (revocations !== since) throw new Error("Stopped: the user took back the permission for this site. Ask them how to continue.");
   }
 
   function resolveTarget({ ref, x, y }: Target): { el: HTMLElement; x: number; y: number } {
@@ -593,6 +595,7 @@ import { uploadProblem, uploadSummary, type UploadFile } from "./lib/upload";
   }
 
   async function drag(a: DragArgs): Promise<string> {
+    const since = revocations;
     const { from, to } = dragEnds(a);
     if (isSensitive(from.el)) throw new Error("Dragging out of password/payment fields is disabled.");
     const steps = a.steps ?? 10;
@@ -606,7 +609,7 @@ import { uploadProblem, uploadSummary, type UploadFile } from "./lib/upload";
     };
     await overlay.drag(from, to, steps, {
       begin() {
-        assertRunning();
+        assertRunning(since);
         assertHost("drag", a._expectHost);
         hoverTo(from.el, from.x, from.y);
         mouse(from.el, "pointerdown", from.x, from.y, 0);
@@ -615,7 +618,7 @@ import { uploadProblem, uploadSummary, type UploadFile } from "./lib/upload";
         html5 = !!source && downOk && dragEvent(source, "dragstart", from.x, from.y, dt);
       },
       async step(_i, px, py) {
-        assertRunning();
+        assertRunning(since);
         const t = document.elementFromPoint(px, py);
         if (!t || overlay.owns(t)) return;
         move(t, px, py);
@@ -628,7 +631,7 @@ import { uploadProblem, uploadSummary, type UploadFile } from "./lib/upload";
         await frame();
       },
     });
-    assertRunning();
+    assertRunning(since);
     const target = document.elementFromPoint(to.x, to.y) ?? last;
     if (html5 && source) {
       if (accepted) dragEvent(target, "drop", to.x, to.y, dt);
@@ -641,10 +644,11 @@ import { uploadProblem, uploadSummary, type UploadFile } from "./lib/upload";
   }
 
   async function act<A extends Guarded, R>(cmd: string, fn: (args: A) => R, args: A, point: { x: number; y: number } | null, { rippleAt = false } = {}): Promise<R> {
+    const since = revocations;
     try {
       if (point) await overlay.glide(point.x, point.y); else overlay.wake();
     } catch { /* cosmetic only */ }
-    assertRunning();
+    assertRunning(since);
     assertHost(cmd, args._expectHost);
     const result = fn(args);
     if (point && rippleAt) { try { overlay.ripple(point.x, point.y); } catch { /* cosmetic only */ } }
@@ -657,6 +661,7 @@ import { uploadProblem, uploadSummary, type UploadFile } from "./lib/upload";
       return { width: innerWidth, height: innerHeight, dpr: devicePixelRatio, scrollX, scrollY };
     },
     flash_region: (a: { x: number; y: number; width: number; height: number }) => { try { overlay.flashRegion(a); } catch { /* cosmetic only */ } return true; },
+    revoked: () => { revocations++; return true; },
     toast: (a: { text: string }) => { try { overlay.toast(a.text); } catch { /* cosmetic only */ } return true; },
     read_page, get_page_text, find,
     click: (a: ClickArgs) => act("click", click, a, resolveTarget(a), { rippleAt: true }),

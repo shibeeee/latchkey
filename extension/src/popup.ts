@@ -23,14 +23,14 @@ function auditItem(e: AuditEntry): HTMLLIElement {
   return li;
 }
 
-interface TabLine { tabId: number; title: string; host: string }
+interface TabLine { tabId?: number; title: string; site: string }
 interface Permissions { ask: boolean; allowed: TabLine[]; pending: TabLine[] }
 
 function tabItem(t: TabLine, buttons: [string, string, boolean][]): HTMLLIElement {
   const li = document.createElement("li");
   const what = document.createElement("div"); what.className = "what";
-  const title = document.createElement("b"); title.textContent = t.title || t.host || "Untitled";
-  const host = document.createElement("span"); host.textContent = t.host;
+  const title = document.createElement("b"); title.textContent = t.site.replace(/^https?:\/\//, "");
+  const host = document.createElement("span"); host.textContent = t.tabId === undefined ? "In tabs Claude opened" : t.title || "Your tab";
   what.append(title, host);
   li.append(what);
   for (const [label, type, allow] of buttons) {
@@ -38,7 +38,7 @@ function tabItem(t: TabLine, buttons: [string, string, boolean][]): HTMLLIElemen
     b.type = "button"; b.className = "btn"; b.textContent = label;
     b.addEventListener("click", async (e) => {
       if (!e.isTrusted) return;
-      await browser.runtime.sendMessage({ type, tabId: t.tabId, allow }).catch(() => {});
+      await browser.runtime.sendMessage({ type, tabId: t.tabId, site: t.site, allow }).catch(() => {});
       refresh();
     });
     li.append(b);
@@ -50,7 +50,7 @@ function showPermissions(p: Permissions | null): void {
   const on = !!p && p.ask;
   $("permBox").hidden = !on;
   if (!p || !on) return;
-  $("pending").replaceChildren(...p.pending.flatMap((t) => [tabItem({ ...t, title: `Waiting for you: ${t.title}` }, [["Allow", "ask_answer", true], ["Don't allow", "ask_answer", false]])]));
+  $("pending").replaceChildren(...p.pending.map((t) => tabItem(t, [["Allow", "ask_answer", true], ["Don't allow", "ask_answer", false]])));
   $("allowed").replaceChildren(...p.allowed.map((t) => tabItem(t, [["Revoke", "revoke", false]])));
   $("permEmpty").hidden = p.pending.length + p.allowed.length > 0;
 }

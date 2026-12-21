@@ -1,50 +1,47 @@
 import { originOf } from "./origin";
 
-interface Entry { origin: string | undefined; following: boolean }
-
-// Tabs Claude may act in, by tab id. An approval is bound to one origin. While `following` (Claude's own load is
-// in flight, or a popup is still opening) the origin follows redirects; once the load settles, any origin change
-// the page makes itself drops the approval.
+// What Claude may read and act on. Memory only. A tab the user opened is approved by itself, for the site it was on,
+// and loses that when it moves to another site. For tabs Claude opened (or that were opened from one) the site is
+// approved instead, until Firefox closes.
 export function createApprovals() {
-  const tabs = new Map<number, Entry>();
+  const tabs = new Map<number, string>(); // the user's tab -> its approved site
+  const sites = new Set<string>(); // approved for all of Claude's own tabs
+  const own = new Set<number>();
+  const visits = new Map<number, { site: string | undefined; n: number }>();
 
   return {
-    grant(tabId: number, url: string | undefined, follow = false): void {
-      const origin = originOf(url);
-      if (origin === undefined && !follow) return;
-      tabs.set(tabId, { origin, following: follow });
+    own: (tabId: number): void => { own.add(tabId); },
+    isOwn: (tabId: number): boolean => own.has(tabId),
+    grant(tabId: number, site: string): void {
+      if (own.has(tabId)) sites.add(site);
+      else tabs.set(tabId, site);
     },
-    has: (tabId: number): boolean => tabs.has(tabId),
-    following: (tabId: number): boolean => tabs.get(tabId)?.following === true,
     check(tabId: number, url: string | undefined): boolean {
-      const e = tabs.get(tabId);
-      if (!e) return false;
-      if (e.following) return true;
-      if (originOf(url) === e.origin) return true;
+      const site = originOf(url);
+      if (own.has(tabId)) return site !== undefined && sites.has(site);
+      if (site !== undefined && tabs.get(tabId) === site) return true;
       tabs.delete(tabId);
       return false;
     },
+    // Counts the tab's moves between sites, so a command can tell that it left and came back.
+    visit(tabId: number, url: string | undefined): number {
+      const site = originOf(url);
+      const v = visits.get(tabId);
+      if (v && v.site === site) return v.n;
+      const n = (v?.n ?? 0) + 1;
+      visits.set(tabId, { site, n });
+      return n;
+    },
     onUrl(tabId: number, url: string | undefined): void {
-      const e = tabs.get(tabId);
-      if (!e) return;
-      const origin = originOf(url);
-      if (e.following) { if (origin !== undefined) tabs.set(tabId, { origin, following: true }); return; }
-      if (origin !== e.origin) tabs.delete(tabId);
+      this.visit(tabId, url);
+      if (tabs.has(tabId)) this.check(tabId, url);
     },
-    settle(tabId: number, url: string | undefined): void {
-      const e = tabs.get(tabId);
-      if (!e?.following) return;
-      const origin = originOf(url);
-      if (origin === undefined) tabs.delete(tabId);
-      else tabs.set(tabId, { origin, following: false });
-    },
-    follow(tabId: number): void {
-      const e = tabs.get(tabId);
-      if (e) tabs.set(tabId, { ...e, following: true });
-    },
-    revoke: (tabId: number): void => { tabs.delete(tabId); },
-    clear: (): void => tabs.clear(),
-    ids: (): number[] => [...tabs.keys()],
+    revokeTab: (tabId: number): void => { tabs.delete(tabId); },
+    revokeSite: (site: string): void => { sites.delete(site); },
+    forget(tabId: number): void { tabs.delete(tabId); own.delete(tabId); visits.delete(tabId); },
+    clear(): void { tabs.clear(); sites.clear(); },
+    tabs: (): [number, string][] => [...tabs],
+    sites: (): string[] => [...sites],
   };
 }
 

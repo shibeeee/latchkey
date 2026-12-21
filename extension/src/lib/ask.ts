@@ -1,17 +1,21 @@
-export type Answer = "allow" | "deny" | "timeout" | "cancel";
+export type Answer = "allow" | "deny" | "timeout" | "cancel" | "moved";
 
 export const ASK_TTL_MS = 60_000;
 export const DENY_COOLDOWN_MS = 15_000;
 
 export const ACTING_ON_TAB: ReadonlySet<string> = new Set(["click", "type", "key", "form_input", "scroll", "hover", "drag", "file_upload", "navigate", "tab_close"]);
 
-const label = (title: string | undefined): string => (title || "").replace(/\s+/g, " ").trim().slice(0, 80) || "untitled";
+export const NOT_A_SITE = "a page that isn't a website";
+export const siteLabel = (site: string | undefined): string => site ?? NOT_A_SITE;
 
-export function refusalFor(answer: "deny" | "timeout", title: string | undefined): string {
-  const tab = label(title);
-  return answer === "deny"
-    ? `The user didn't allow Claude to use this tab (${tab}). Ask them, or open a new tab with tab_open.`
-    : `The user didn't answer in time to let Claude use this tab (${tab}). Ask them, or open a new tab with tab_open.`;
+// Names the site only: the tab's title and address stay private until the user allows it.
+export function refusalFor(answer: "deny" | "timeout" | "moved", site: string | undefined): string {
+  const where = siteLabel(site);
+  switch (answer) {
+    case "deny": return `The user didn't allow Claude to use this tab (${where}). Ask them how to continue.`;
+    case "timeout": return `The user didn't answer in time to let Claude use this tab (${where}). Ask them how to continue.`;
+    case "moved": return `Stopped: the tab is no longer on ${where}, or its permission ended. Nothing was done or returned. Call the tool again; the user may be asked about the new site.`;
+  }
 }
 
 export interface PromptDeps {
@@ -20,48 +24,71 @@ export interface PromptDeps {
   onChange?: () => void;
 }
 
-interface Waiting { promise: Promise<Answer>; finish: (a: Answer) => void }
+export interface Question { tabId: number; site: string | undefined; perSite: boolean }
 
-// One pending question per tab: concurrent requests share it. "Don't allow" is remembered briefly so a retrying
-// model doesn't raise the same question over and over.
+interface Waiting { promise: Promise<Answer>; finish: (a: Answer) => void; site: string | undefined; tabs: Set<number> }
+
+const keyOf = (q: Question): string => (q.perSite ? `site ${q.site}` : `tab ${q.tabId} ${q.site}`);
+
+// One pending question per tab and site, or per site for Claude's own tabs: requests for the same thing share it.
+// "Don't allow" is remembered briefly so a retrying model doesn't raise the same question over and over.
 export function createPrompter({ now, schedule, onChange = () => {} }: PromptDeps) {
-  const waiting = new Map<number, Waiting>();
-  const deniedUntil = new Map<number, number>();
+  const waiting = new Map<string, Waiting>();
+  const deniedUntil = new Map<string, number>();
 
-  function request(tabId: number): Promise<Answer> {
-    const existing = waiting.get(tabId);
-    if (existing) return existing.promise;
-    if ((deniedUntil.get(tabId) ?? 0) > now()) return Promise.resolve("deny");
+  function request(q: Question): Promise<Answer> {
+    const key = keyOf(q);
+    const existing = waiting.get(key);
+    if (existing) {
+      if (!existing.tabs.has(q.tabId)) { existing.tabs.add(q.tabId); onChange(); }
+      return existing.promise;
+    }
+    if ((deniedUntil.get(key) ?? 0) > now()) return Promise.resolve("deny");
     let finish!: (a: Answer) => void;
     const promise = new Promise<Answer>((resolve) => {
       const cancelTimer = schedule(() => finish("timeout"), ASK_TTL_MS);
       finish = (a) => {
-        if (waiting.get(tabId)?.finish !== finish) return;
+        if (waiting.get(key)?.finish !== finish) return;
         cancelTimer();
-        waiting.delete(tabId);
-        if (a === "deny") deniedUntil.set(tabId, now() + DENY_COOLDOWN_MS);
-        else deniedUntil.delete(tabId);
+        waiting.delete(key);
+        if (a === "deny") deniedUntil.set(key, now() + DENY_COOLDOWN_MS);
+        else deniedUntil.delete(key);
         resolve(a);
         onChange();
       };
     });
-    waiting.set(tabId, { promise, finish });
+    waiting.set(key, { promise, finish, site: q.site, tabs: new Set([q.tabId]) });
     onChange();
     return promise;
   }
 
+  const forTab = (tabId: number): Waiting | undefined => [...waiting.values()].find((w) => w.tabs.has(tabId));
+
+  // The tab went elsewhere or closed. The question ends with its last tab, so it can't be answered for another site.
+  function leave(tabId: number, except?: { site: string | undefined }): void {
+    for (const w of [...waiting.values()]) {
+      if (!w.tabs.has(tabId) || (except && w.site === except.site)) continue;
+      w.tabs.delete(tabId);
+      if (w.tabs.size) onChange(); else w.finish("moved");
+    }
+  }
+
   return {
     request,
-    answer(tabId: number, allow: boolean): boolean {
-      const w = waiting.get(tabId);
-      if (!w) return false;
+    // `site` is the one the user was shown; an answer to an older question is ignored.
+    answer(tabId: number, site: string, allow: boolean): boolean {
+      const w = forTab(tabId);
+      if (!w || siteLabel(w.site) !== site) return false;
       w.finish(allow ? "allow" : "deny");
       return true;
     },
     settleAll(a: Answer): void { for (const w of [...waiting.values()]) w.finish(a); },
-    forget(tabId: number): void { waiting.get(tabId)?.finish("cancel"); deniedUntil.delete(tabId); },
-    pending: (): number[] => [...waiting.keys()],
-    has: (tabId: number): boolean => waiting.has(tabId),
+    moved: (tabId: number, site: string | undefined): void => leave(tabId, { site }),
+    forget: (tabId: number): void => leave(tabId),
+    pending: (): { tabId: number; site: string | undefined }[] => [...waiting.values()].map((w) => ({ tabId: [...w.tabs][0]!, site: w.site })),
+    tabs: (): number[] => [...waiting.values()].flatMap((w) => [...w.tabs]),
+    siteFor: (tabId: number): string | null => { const w = forTab(tabId); return w ? siteLabel(w.site) : null; },
+    has: (tabId: number): boolean => !!forTab(tabId),
   };
 }
 
