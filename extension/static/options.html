@@ -26,10 +26,16 @@
 
   <section aria-labelledby="ask-title">
     <h2 id="ask-title">Permission</h2>
+    <div>
     <label class="set">
       <span class="label"><b>Ask before Claude reads or acts on a site</b><small>One OK covers both. In your tabs it ends when the tab moves to another site. In tabs Claude opens it covers the site until Firefox closes. When this is off, Claude can read and act in every tab.</small></span>
       <span class="switch"><input type="checkbox" id="askBeforeActing"><span></span></span>
     </label>
+    <label class="set after" id="autoRow">
+      <span class="label"><b>Don't ask for sites Claude opens itself</b><small>Claude can use them in its own tabs right away, with your sign-ins. Redirects, links, pop-ups and your own tabs still ask. Safer off: a page could trick Claude into opening a site you didn't mean.</small></span>
+      <span class="switch"><input type="checkbox" id="autoAllowOpened"><span></span></span>
+    </label>
+    </div>
   </section>
 
   <section aria-labelledby="dialogs-title">

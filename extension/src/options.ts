@@ -137,8 +137,18 @@ browser.storage.onChanged.addListener((changes, area) => {
 });
 
 const askBox = $<HTMLInputElement>("askBeforeActing");
-browser.storage.local.get("askBeforeActing").then(({ askBeforeActing }) => { askBox.checked = askBeforeActing !== false; });
-askBox.addEventListener("change", () => { browser.storage.local.set({ askBeforeActing: askBox.checked }); });
+const autoBox = $<HTMLInputElement>("autoAllowOpened");
+function syncAsk(): void {
+  autoBox.disabled = !askBox.checked;
+  $("autoRow").classList.toggle("disabled", !askBox.checked);
+}
+browser.storage.local.get(["askBeforeActing", "autoAllowOpened"]).then(({ askBeforeActing, autoAllowOpened }) => {
+  askBox.checked = askBeforeActing !== false;
+  autoBox.checked = autoAllowOpened === true;
+  syncAsk();
+});
+askBox.addEventListener("change", () => { browser.storage.local.set({ askBeforeActing: askBox.checked }); syncAsk(); });
+autoBox.addEventListener("change", () => { browser.storage.local.set({ autoAllowOpened: autoBox.checked }); });
 
 const connectBox = $<HTMLInputElement>("enabled");
 connectBox.addEventListener("change", () => { browser.storage.local.set({ enabled: connectBox.checked }); });

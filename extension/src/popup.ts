@@ -2,14 +2,14 @@ import { $, type BridgeStatus } from "./setup";
 import { siteName } from "./lib/origin";
 
 interface Line { tabId?: number; site: string; title: string; own?: boolean }
-interface Permissions { ask: boolean; allowed: Line[]; pending: Line[] }
+interface Permissions { ask: boolean; auto: boolean; allowed: Line[]; pending: Line[] }
 interface View { state: "connected" | "stopped" | "waiting"; title: string; detail: string; action?: "Resume" | "Turn on" | "Open setup" }
 
-function view(st: BridgeStatus | null, ask: boolean): View {
+function view(st: BridgeStatus | null, ask: boolean, auto: boolean): View {
   if (!st) return { state: "waiting", title: "Not responding", detail: "Close this and open it again. If that doesn't help, restart Firefox." };
   if (!st.enabled) return { state: "waiting", title: "Turned off", detail: "Claude can't reach this Firefox.", action: "Turn on" };
   if (st.stopped) return { state: "stopped", title: "Stopped", detail: "Claude can't do anything until you resume.", action: "Resume" };
-  if (st.connected) return { state: "connected", title: "Connected", detail: ask ? "Claude asks before it uses a site." : "Claude can use every tab without asking." };
+  if (st.connected) return { state: "connected", title: "Connected", detail: ask ? (auto ? "Claude asks, except for sites it opens itself." : "Claude asks before it uses a site.") : "Claude can use every tab without asking." };
   if (st.problem === "missing") return { state: "waiting", title: "Helper not found", detail: "Firefox can't find the helper on this computer.", action: "Open setup" };
   if (st.problem) return { state: "waiting", title: "Helper stopped", detail: "The helper closed unexpectedly. Installing it again usually fixes this.", action: "Open setup" };
   return { state: "waiting", title: "Connecting", detail: "Looking for the helper on this computer." };
@@ -63,7 +63,7 @@ function allowedItem(a: Line): HTMLLIElement {
 async function refresh(): Promise<void> {
   const st: BridgeStatus | null = await browser.runtime.sendMessage({ type: "status" }).catch(() => null);
   const p: Permissions | null = await browser.runtime.sendMessage({ type: "permissions" }).catch(() => null);
-  const v = view(st, p?.ask !== false);
+  const v = view(st, p?.ask !== false, !!p?.auto);
   if (changed("view", v)) {
     document.body.dataset.state = v.state;
     $("status").textContent = v.title;

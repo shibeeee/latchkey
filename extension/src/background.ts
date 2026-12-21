@@ -25,6 +25,7 @@ let lastError = "";
 let dialogMode: DialogMode = DEFAULT_DIALOG_MODE;
 let stopped = false;
 let askBeforeActing = true;
+let autoAllowOpened = false;
 let askAttention = false;
 
 const approvals = createApprovals();
@@ -146,12 +147,15 @@ async function loadSettings(): Promise<void> {
   dialogMode = isDialogMode(mode) ? mode : DEFAULT_DIALOG_MODE;
   const { askBeforeActing: ask } = await browser.storage.local.get("askBeforeActing");
   askBeforeActing = ask !== false;
+  const { autoAllowOpened: auto } = await browser.storage.local.get("autoAllowOpened");
+  autoAllowOpened = auto === true;
   browser.storage.local.remove(["token", "port"]).catch(() => {});
 }
 
 browser.storage.onChanged.addListener(async (changes, area) => {
-  if (area !== "local" || !("enabled" in changes || "dialogMode" in changes || "askBeforeActing" in changes)) return;
+  if (area !== "local" || !("enabled" in changes || "dialogMode" in changes || "askBeforeActing" in changes || "autoAllowOpened" in changes)) return;
   await loadSettings();
+  if (!autoAllowOpened) approvals.dropOpened();
   if ("askBeforeActing" in changes) {
     try { port?.postMessage({ type: "ask_mode", ask: askBeforeActing }); } catch { /* the helper learns it from the next hello */ }
     if (!askBeforeActing) prompter.settleAll("allow");
@@ -309,6 +313,7 @@ async function ensureApproved(cmd: string, tab: browser.tabs.Tab | null): Promis
   }
   const result = await answer;
   if (result === "cancel") throw new Error(STOPPED_MESSAGE);
+  if (result === "deny" && site !== undefined && approvals.isOwn(id)) approvals.refuse(site);
   if (result !== "allow") throw new Error(refusalFor(result, site));
   // The OK was for the site in the question. If the tab has left it, the OK isn't carried over.
   const fresh = await browser.tabs.get(id).catch(() => null);
@@ -628,6 +633,7 @@ const commands: Record<string, Command> = {
     if (preface && new_window !== true) throw new Error("window_title only works together with new_window: true.");
     const box = typeof container === "string" && container.trim() ? pickContainer(await containers(), container) : undefined;
     const store = box ? { cookieStoreId: box.cookieStoreId } : {};
+    if (autoAllowOpened) approvals.opened(safe);
     let t: browser.tabs.Tab;
     const behind = front !== true && new_window !== true; // the user keeps the tab they are on
     if (new_window === true) {
@@ -674,6 +680,7 @@ const commands: Record<string, Command> = {
     const id = idOf(tab);
     const target = String(url).trim();
     const next = target === "back" || target === "forward" ? target : webUrlOrThrow(target);
+    if (autoAllowOpened && approvals.isOwn(id) && next !== "back" && next !== "forward") approvals.opened(next);
     const wait = waitForComplete(id);
     if (next === "back") await browser.tabs.goBack(id);
     else if (next === "forward") await browser.tabs.goForward(id);
@@ -826,7 +833,7 @@ async function titleOf(id: number): Promise<string> {
   return !t ? "" : t.incognito ? "Private window" : (t.title || "").slice(0, 80);
 }
 
-async function permissions(): Promise<{ ask: boolean; allowed: PermissionLine[]; pending: PermissionLine[] }> {
+async function permissions(): Promise<{ ask: boolean; auto: boolean; allowed: PermissionLine[]; pending: PermissionLine[] }> {
   const allowed: PermissionLine[] = [];
   for (const [id, site] of approvals.tabs()) {
     const t = await browser.tabs.get(id).catch(() => null);
@@ -834,7 +841,7 @@ async function permissions(): Promise<{ ask: boolean; allowed: PermissionLine[];
   }
   for (const site of approvals.sites()) allowed.push({ site, title: "" });
   const pending = await Promise.all(prompter.pending().map(async (q) => ({ tabId: q.tabId, site: siteLabel(q.site), title: await titleOf(q.tabId), own: approvals.isOwn(q.tabId) })));
-  return { ask: askBeforeActing, allowed, pending };
+  return { ask: askBeforeActing, auto: autoAllowOpened, allowed, pending };
 }
 
 const isKind = (v: unknown): v is DialogKind => v === "alert" || v === "confirm" || v === "prompt";

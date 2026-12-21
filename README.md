@@ -21,6 +21,8 @@ Lets Claude use your own Firefox, one approved site at a time.
 
 A site is the scheme, host and port. Approvals are kept in memory only. The toolbar popup lists them, each with **Revoke**. If you say no, don't answer within a minute, or the page can't be identified, Claude is refused.
 
+If you'd rather not be asked every time, turn on **Don't ask for sites Claude opens itself** in the settings. Claude can then use a site as soon as it opens it by address, in its own tabs only. Redirects, links, pop-ups and your own tabs still ask, and a site you refused or revoked stays that way until you allow it. It's off by default, because a web page could trick Claude into opening a site where you're signed in.
+
 Claude can load pages in its own tabs, and close those tabs, without asking. **Stop** freezes Claude everywhere until you press **Resume**.
 
 ## Build
