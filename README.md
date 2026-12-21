@@ -2,10 +2,13 @@
 
 Lets Claude use your own Firefox, one approved site at a time.
 
+> [!NOTE]
+> **Latchkey isn't in the Firefox add-on store yet.** Mozilla is still reviewing the listing. For now, you can install it from the files here. Once it's approved, the store link will be added here.
+
 <a href="https://github.com/shibeeee/latchkey/releases/download/v1.9.0/latchkey-1.9.0.xpi"><img src="docs/get-addon.svg" alt="1. Get the add-on"></a>&nbsp;
 <a href="https://github.com/shibeeee/latchkey/releases/download/v1.9.0/latchkey-helper-1.9.0.zip"><img src="docs/get-helper.svg" alt="2. Get the helper"></a>
 
-You need both. Then follow the [install steps](#install). The listing in Mozilla's add-on store is waiting for review.
+You need both. Then follow the [install steps](#install).
 
 **Unofficial.** Latchkey is a personal, hardened fork of [Claude for Firefox](https://github.com/d7omdev/claude-for-firefox) by d7om (version 1.9.0, commit `e805a02`). It isn't affiliated with or endorsed by Anthropic, Mozilla or the original author. It's shared as is, with no promise of support.
 
@@ -37,6 +40,8 @@ Claude can load pages in its own tabs, and close those tabs, without asking. **S
 <img src="docs/popup.png" width="330" alt="The toolbar popup: connection status, allowed sites with Revoke, and Stop Claude">
 
 ## Install
+
+*Not in the Firefox add-on store yet, so these steps use the files from this page. They'll be updated once Mozilla approves the listing.*
 
 You need Firefox 140 or newer, [Node.js](https://nodejs.org) 18 or newer, and a Claude app that runs MCP servers on your computer, such as Claude Desktop or Claude Code.
 
