@@ -35,8 +35,8 @@ Claude can load pages in its own tabs, and close those tabs, without asking. **S
 
 You need Firefox 140 or newer, [Node.js](https://nodejs.org) 18 or newer, and a Claude app that runs MCP servers on your computer, such as Claude Desktop or Claude Code.
 
-1. From this repository's **Releases** page, download the add-on (`latchkey-1.9.0.xpi`, signed by Mozilla) and the helper (`latchkey-helper-1.9.0.zip`).
-2. Open the `.xpi` file in Firefox and choose **Add**.
+1. Download the [add-on](downloads/latchkey-1.9.0.xpi?raw=true) (signed by Mozilla) and the [helper](downloads/latchkey-helper-1.9.0.zip?raw=true).
+2. Open the downloaded `latchkey-1.9.0.xpi` in Firefox and choose **Add**.
 3. Unzip the helper, open a terminal in that folder and run `node connector/dist/index.js install`. It lists what it set up.
 4. Add the `latchkey` MCP server to your Claude app, using the command or settings that step 3 prints. On macOS and Linux it's added to Claude Code for you.
 5. Restart your Claude app. The toolbar popup should say **Connected**.
