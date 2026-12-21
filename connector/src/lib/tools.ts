@@ -54,18 +54,19 @@ const RAW_TOOLS: Tool[] = [
   },
   {
     name: "tab_open", title: "Open tab",
-    description: "Open a new tab at a URL, make it the active tab, and wait up to 15 s for it to load. Returns the new tabId and windowId. Opening a page never asks, but reading or acting on it does, once per site. Use this instead of taking over the user's existing tabs. Pass container to open it in one of the user's containers (with that container's sign-ins), and new_window to open it in a new window instead of the focused one.",
+    description: "Open a new tab at a URL in the background, so the user stays on the tab they are using, and wait up to 15 s for it to load. Returns the new tabId and windowId; pass that tabId to later calls. Set active only when the user wants to see the page. Opening a page never asks, but reading or acting on it does, once per site. Use this instead of taking over the user's existing tabs. Pass container to open it in one of the user's containers (with that container's sign-ins), and new_window to open it in a new window instead of the focused one.",
     inputSchema: obj({
       url: { type: "string", description: "The full web address (URL) to open" },
       container: { type: "string", description: "Container name from containers_list (case-insensitive), or its cookieStoreId. 'default' means no container. Defaults to Firefox's default for new tabs." },
-      new_window: { type: "boolean", description: "Open the tab in a new window. Defaults to false." },
+      active: { type: "boolean", description: "Bring the tab to the front. Defaults to false." },
+      new_window: { type: "boolean", description: "Open the tab in a new window, which comes to the front. Defaults to false." },
       window_title: { type: "string", description: "Only with new_window: text put before the page title in the window's title bar, for example '[Claude] ', so the user's window manager can recognise the window. At most 60 characters." },
     }, ["url"]),
     annotations: hints(false, false, true),
   },
   {
     name: "tab_select", title: "Switch to tab",
-    description: "Make a tab the active tab and focus its window.",
+    description: "Bring a tab to the front and focus its window. This takes the user away from what they are doing, and no other tool needs it, so use it only when they want to see that tab.",
     inputSchema: obj({ tabId: { type: "integer", description: "Tab id from tabs_list." } }, ["tabId"]),
     annotations: hints(false, false, false, true),
   },
@@ -83,7 +84,7 @@ const RAW_TOOLS: Tool[] = [
   },
   {
     name: "screenshot", title: "Screenshot",
-    description: "Capture the visible part of a tab as a PNG. Image pixels equal CSS pixels, so coordinates can be passed to click and scroll. Capturing a background tab makes it the active tab first. Password and payment fields, and frames holding them, are painted over in grey.",
+    description: "Capture the visible part of a tab as a PNG. Image pixels equal CSS pixels, so coordinates can be passed to click and scroll. Works on background tabs without showing them. Password and payment fields, and frames holding them, are painted over in grey.",
     inputSchema: obj({ tabId: tabIdProp }), annotations: hints(true, false, false),
   },
   {
@@ -145,7 +146,7 @@ const RAW_TOOLS: Tool[] = [
   },
   {
     name: "zoom", title: "Zoom screenshot",
-    description: "Capture a region of the visible part of a tab as a PNG, for reading small text or checking detail. The region is in viewport CSS pixels, the same space as screenshot. Coordinates for click still come from screenshot, not from the zoomed image. Capturing a background tab makes it the active tab first.",
+    description: "Capture a region of the visible part of a tab as a PNG, for reading small text or checking detail. The region is in viewport CSS pixels, the same space as screenshot. Coordinates for click still come from screenshot, not from the zoomed image. Works on background tabs without showing them.",
     inputSchema: obj({
       x: { type: "number", minimum: 0, description: "Left edge of the region, in viewport CSS pixels." },
       y: { type: "number", minimum: 0, description: "Top edge of the region." },

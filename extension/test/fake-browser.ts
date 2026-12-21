@@ -27,6 +27,7 @@ export async function startBackground(settings: Record<string, unknown> = {}) {
   const replies = new Map<number, (r: Reply) => void>();
   const toHost: Record<string, unknown>[] = [];
   const captures: number[] = [];
+  const focused: number[] = [];
   const ev = {
     updated: event(), activated: event(), created: event(), removed: event(), stored: event(), message: event(), installed: event(),
     before: event(), redirect: event(), completed: event(), failed: event(), portMessage: event(), portGone: event(),
@@ -101,12 +102,12 @@ export async function startBackground(settings: Record<string, unknown> = {}) {
       onChanged: ev.stored,
     },
     webRequest: { onBeforeRequest: ev.before, onBeforeRedirect: ev.redirect, onCompleted: ev.completed, onErrorOccurred: ev.failed },
-    windows: { update: async () => ({}), get: async () => ({ width: 800, height: 600, state: "normal" }), create: async (o: { url: string }) => { const t = addTab("about:blank", { active: true, windowId: 2 }); load(t.id, o.url); return { id: 2, tabs: [{ ...t }] }; } },
+    windows: { update: async (id: number, o: { focused?: boolean }) => { if (o.focused) focused.push(id); return {}; }, get: async () => ({ width: 800, height: 600, state: "normal" }), create: async (o: { url: string }) => { const t = addTab("about:blank", { active: true, windowId: 2 }); load(t.id, o.url); return { id: 2, tabs: [{ ...t }] }; } },
     tabs: {
       onUpdated: ev.updated, onActivated: ev.activated, onCreated: ev.created, onRemoved: ev.removed,
       get: async (id: number) => ({ ...get(id) }),
       query: async (q: { active?: boolean; windowId?: number }) => [...tabs.values()].filter((t) => (q.active === undefined || t.active === q.active) && (q.windowId === undefined || t.windowId === q.windowId)).map((t) => ({ ...t })),
-      create: async (o: { url: string }) => { const t = addTab("about:blank", { active: true }); load(t.id, o.url); return { ...t }; },
+      create: async (o: { url: string; active?: boolean }) => { const t = addTab("about:blank", { active: o.active !== false }); load(t.id, o.url); return { ...t }; },
       update: async (id: number, o: { url?: string; active?: boolean }) => {
         const t = get(id);
         if (o.active) { for (const x of tabs.values()) x.active = false; t.active = true; }
@@ -133,7 +134,7 @@ export async function startBackground(settings: Record<string, unknown> = {}) {
   const fromUi = (msg: Record<string, unknown>, sender: Record<string, unknown> = {}): Promise<unknown> => Promise.resolve(ev.message.emit(msg, sender)[0]);
 
   return {
-    tabs, sent, store, page, ev, captures, addTab, moveTo, load, fromUi, toHost,
+    tabs, sent, store, page, ev, captures, focused, addTab, moveTo, load, fromUi, toHost,
     call(cmd: string, args: Record<string, unknown> = {}): Promise<Reply> {
       const id = nextId++;
       const answer = new Promise<Reply>((r) => replies.set(id, r));

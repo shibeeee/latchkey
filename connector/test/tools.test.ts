@@ -80,6 +80,8 @@ test("tab_open takes an optional container and new_window; containers_list is re
   const t = tool("tab_open");
   assert.strictEqual(checkArgs(t, { url: "https://a.test" }), "");
   assert.strictEqual(checkArgs(t, { url: "https://a.test", container: "Personal", new_window: true }), "");
+  assert.strictEqual(checkArgs(t, { url: "https://a.test", active: true }), "");
+  assert.match(t.description, /in the background/);
   assert.match(checkArgs(t, { url: "https://a.test", container: 3 }), /'container' must be string/);
   assert.match(checkArgs(t, { url: "https://a.test", new_window: "yes" }), /'new_window' must be boolean/);
   assert.match(checkArgs(t, { container: "Personal" }), /'url' is required/);

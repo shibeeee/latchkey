@@ -530,13 +530,9 @@ const ZOOM_TARGET_SIDE = 1000;
 
 interface Viewport { width: number; height: number; dpr: number; scrollX: number; scrollY: number }
 
-// Brings the tab to the front, makes sure the page script is loaded and hides its overlay for the capture.
+// Makes sure the page script is loaded and hides its overlay for the capture. The tab stays where it is.
 async function readyForCapture(tabId: number | undefined): Promise<Viewport & { tab: browser.tabs.Tab }> {
-  let tab = await pageTab(tabId);
-  if (!tab.active) {
-    tab = (await browser.tabs.update(idOf(tab), { active: true }))!;
-    await sleep(350);
-  }
+  const tab = await pageTab(tabId);
   await ensureContent(tab);
   const vp = (await browser.tabs.sendMessage(idOf(tab), { __claude: true, cmd: "viewport", args: askBeforeActing ? { _expectHost: originOf(tab.url) } : {} }, { frameId: 0 })) as PageReply | undefined;
   if (!vp || !vp.ok) throw new Error((vp && !vp.ok && vp.error) || "Could not read viewport size.");
@@ -626,13 +622,14 @@ const commands: Record<string, Command> = {
     return { tabId: idOf(tab), origin: originOf(tab.url) ?? null };
   },
 
-  async tab_open({ url, container, new_window, window_title }) {
+  async tab_open({ url, container, new_window, window_title, active: front }) {
     const safe = webUrlOrThrow(url);
     const preface = typeof window_title === "string" ? window_title.replace(/[\r\n]+/g, " ").slice(0, 60) : "";
     if (preface && new_window !== true) throw new Error("window_title only works together with new_window: true.");
     const box = typeof container === "string" && container.trim() ? pickContainer(await containers(), container) : undefined;
     const store = box ? { cookieStoreId: box.cookieStoreId } : {};
     let t: browser.tabs.Tab;
+    const behind = front !== true && new_window !== true; // the user keeps the tab they are on
     if (new_window === true) {
       // titlePreface goes before the page title, so window managers can match the window (e.g. a Hyprland windowrule on title).
       const win = await browser.windows.create({ url: safe, focused: true, ...store, ...(preface ? { titlePreface: preface } : {}) });
@@ -644,19 +641,20 @@ const commands: Record<string, Command> = {
       if (!opened) throw new Error("Firefox opened the window but didn't say which tab is new. Use tabs_list to find it.");
       t = opened;
     } else {
-      t = await browser.tabs.create({ url: safe, active: true, ...store });
+      t = await browser.tabs.create({ url: safe, active: !behind, ...store });
     }
     const id = idOf(t);
     approvals.own(id);
-    await browser.windows.update(t.windowId!, { focused: true }).catch(() => {});
+    if (!behind) await browser.windows.update(t.windowId!, { focused: true }).catch(() => {});
     const timedOut = await waitForComplete(id);
     const now = await browser.tabs.get(id);
     if (mayUse(now)) markActive(id);
     const boxName = box ? containerName(await containers(), now.cookieStoreId) : undefined;
+    const notes = [...(behind ? ["opened in the background; pass this tabId to later calls"] : []), ...(timedOut ? ["load not complete after 15 s"] : [])];
     return {
       tabId: id, ...tabInfo(now), windowId: now.windowId,
       ...(boxName ? { container: boxName } : {}), ...(new_window === true ? { newWindow: true } : {}),
-      ...(timedOut ? { note: "load not complete after 15 s" } : {}),
+      ...(notes.length ? { note: notes.join("; ") } : {}),
     };
   },
 
