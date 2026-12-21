@@ -806,6 +806,10 @@ async function handleRequest(msg: { id: number; cmd: string; args?: CmdArgs }): 
     const pass = await ensureApproved(cmd, t);
     if (t?.id !== undefined && INPUT_CMDS.has(cmd)) markActive(t.id);
     let raw = await fn(pinned);
+    if (t?.id !== undefined && INPUT_CMDS.has(cmd) && !stopped) {
+      const now = await browser.tabs.get(t.id).catch(() => null);
+      if (now && mayUse(now)) markActive(t.id); // the time counts from the end of the action
+    }
     if (pass && !FREE_IN_OWN_TAB.has(cmd) && !(await stillApproved(pass))) {
       if (READING_TAB.has(cmd)) throw new Error(refusalFor("moved", pass.site));
       const now = await browser.tabs.get(pass.tabId).catch(() => null);

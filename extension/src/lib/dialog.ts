@@ -5,7 +5,7 @@ export interface DialogState { until: number; mode: DialogMode }
 
 export interface DialogAnswer { value: boolean | string | null | undefined; label: string }
 
-export const ACTIVE_WINDOW_MS = 120_000;
+export const ACTIVE_WINDOW_MS = 10_000;
 export const QUEUE_MAX = 20;
 export const MESSAGE_MAX = 500;
 

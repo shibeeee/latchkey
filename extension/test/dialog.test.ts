@@ -28,9 +28,9 @@ test("'show them to me' never answers", () => {
   for (const kind of ["alert", "confirm", "prompt"] as const) assert.strictEqual(decide(state("off"), T0, kind), null);
 });
 
-test("nothing is answered outside the 120 s window after Claude's last action", () => {
-  assert.notStrictEqual(decide(state("accept"), T0 + 119_999, "confirm"), null);
-  assert.strictEqual(decide(state("accept"), T0 + 120_000, "confirm"), null);
+test("nothing is answered outside the window after Claude's last action", () => {
+  assert.notStrictEqual(decide(state("accept"), T0 + ACTIVE_WINDOW_MS - 1, "confirm"), null);
+  assert.strictEqual(decide(state("accept"), T0 + ACTIVE_WINDOW_MS, "confirm"), null);
   assert.strictEqual(decide({ until: 0, mode: "accept" }, T0, "alert"), null);
 });
 
