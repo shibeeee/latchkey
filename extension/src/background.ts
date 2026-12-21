@@ -4,7 +4,7 @@ import { createNetworkLog, statusProblem, type NetEvent, type NetworkQuery } fro
 import { loadUploads } from "./lib/upload";
 import { originOf } from "./lib/origin";
 import { createApprovals } from "./lib/approval";
-import { ACTING_ON_TAB, createPrompter, refusalFor, siteLabel } from "./lib/ask";
+import { ACTING_ON_TAB, READING_TAB, createPrompter, refusalFor, siteLabel } from "./lib/ask";
 import { STOPPED_MESSAGE, applyStopAction, isStopAction, stopRefusal } from "./lib/stop";
 import { containerName, pickContainer, type ContainerInfo } from "./lib/containers";
 import { ACTIVE_WINDOW_MS, QUEUE_MAX, MESSAGE_MAX, TOAST_GAP_MS, DEFAULT_DIALOG_MODE, createReportLimiter, dialogLine, isDialogMode, type DialogKind, type DialogMode, type DialogReport } from "./lib/dialog";
@@ -256,6 +256,12 @@ const prompter = createPrompter({
   onChange: () => { void refreshAsk(); },
 });
 
+// What Claude is told about a tab: its title and address only once the site is approved.
+function tabInfo(tab: browser.tabs.Tab): Record<string, unknown> {
+  if (!askBeforeActing) return { title: tab.title, url: tab.url };
+  return mayUse(tab) ? { title: tab.title, url: tab.url, approved: true } : { site: siteLabel(originOf(tab.url)), approved: false };
+}
+
 const mayUse = (tab: browser.tabs.Tab): boolean => !askBeforeActing || (tab.id !== undefined && approvals.check(tab.id, tab.url));
 
 browser.tabs.onUpdated.addListener((tabId, info) => {
@@ -275,18 +281,25 @@ browser.tabs.onCreated.addListener((tab) => {
 // Claude may load pages in its own tabs, and close them, without asking. Everything else on the list needs an OK.
 const FREE_IN_OWN_TAB: ReadonlySet<string> = new Set(["navigate", "tab_close"]);
 
-interface Pass { tabId: number; site: string | undefined }
+interface Pass { tabId: number; site: string | undefined; visit: number }
+
+// The same approved page visit as when the command started. The tab may have moved, or the OK been revoked, since.
+async function stillApproved(pass: Pass): Promise<boolean> {
+  const now = await browser.tabs.get(pass.tabId).catch(() => null);
+  return !!now && approvals.visit(pass.tabId, now.url) === pass.visit && approvals.check(pass.tabId, now.url);
+}
 
 // Returns what was approved, or null when the command needs no approval. Anything unclear is refused.
 async function ensureApproved(cmd: string, tab: browser.tabs.Tab | null): Promise<Pass | null> {
-  if (!askBeforeActing || !ACTING_ON_TAB.has(cmd)) return null;
+  if (!askBeforeActing || !(ACTING_ON_TAB.has(cmd) || READING_TAB.has(cmd))) return null;
   if (!tab || tab.id === undefined) throw new Error("That tab wasn't found, so nothing was done. Use tabs_list to see the open tabs.");
   const id = tab.id;
   const site = originOf(tab.url);
   const loads = FREE_IN_OWN_TAB.has(cmd);
   if (loads && approvals.isOwn(id)) return null;
-  if (!loads && isPrivileged(tab.url)) throw new Error(notAPage(tab));
-  if (approvals.check(id, tab.url)) return { tabId: id, site };
+  if (!loads && (site === undefined || isPrivileged(tab.url))) throw new Error(notAPage(tab));
+  const visit = approvals.visit(id, tab.url);
+  if (approvals.check(id, tab.url)) return { tabId: id, site, visit };
   const answer = prompter.request({ tabId: id, site, perSite: approvals.isOwn(id) });
   if (!isPrivileged(tab.url)) {
     try { await ensureContent(tab); askShown.add(id); void refreshAsk(); } catch { /* the toolbar badge and popup still show the question */ }
@@ -296,9 +309,9 @@ async function ensureApproved(cmd: string, tab: browser.tabs.Tab | null): Promis
   if (result !== "allow") throw new Error(refusalFor(result, site));
   // The OK was for the site in the question. If the tab has left it, the OK isn't carried over.
   const fresh = await browser.tabs.get(id).catch(() => null);
-  if (!fresh || originOf(fresh.url) !== site) throw new Error(refusalFor("moved", site));
+  if (!fresh || originOf(fresh.url) !== site || approvals.visit(id, fresh.url) !== visit) throw new Error(refusalFor("moved", site));
   if (site !== undefined) approvals.grant(id, site);
-  return { tabId: id, site };
+  return { tabId: id, site, visit };
 }
 
 // A revoked permission also stops a click or drag that is still on its way in the page.
@@ -522,15 +535,15 @@ async function readyForCapture(tabId: number | undefined): Promise<Viewport & { 
     await sleep(350);
   }
   await ensureContent(tab);
-  const vp = (await browser.tabs.sendMessage(idOf(tab), { __claude: true, cmd: "viewport", args: {} }, { frameId: 0 })) as PageReply | undefined;
+  const vp = (await browser.tabs.sendMessage(idOf(tab), { __claude: true, cmd: "viewport", args: askBeforeActing ? { _expectHost: originOf(tab.url) } : {} }, { frameId: 0 })) as PageReply | undefined;
   if (!vp || !vp.ok) throw new Error((vp && !vp.ok && vp.error) || "Could not read viewport size.");
   return { tab, ...(vp.result as Viewport) };
 }
 
-// captureVisibleTab takes whatever tab is showing, so a switch or navigation mid-capture would leak another page.
+// A navigation mid-capture would show another page.
 async function assertUnchanged(before: browser.tabs.Tab): Promise<void> {
   const now = await browser.tabs.get(idOf(before)).catch(() => null);
-  if (!now || !now.active || now.url !== before.url) throw new Error("The tab changed during the screenshot. Try again.");
+  if (!now || now.url !== before.url) throw new Error("The tab changed during the screenshot. Try again.");
 }
 
 function sendToPage(tab: browser.tabs.Tab, cmd: string, args: unknown): void {
@@ -555,7 +568,7 @@ const commands: Record<string, Command> = {
     const [tabs, boxes] = await Promise.all([browser.tabs.query({}), containers()]);
     return tabs.map((t) => {
       const container = containerName(boxes, t.cookieStoreId);
-      return { tabId: t.id, title: t.title, url: t.url, active: t.active, windowId: t.windowId, ...(container ? { container } : {}), ...(askBeforeActing ? { approved: mayUse(t) } : {}) };
+      return { tabId: t.id, ...tabInfo(t), active: t.active, windowId: t.windowId, ...(container ? { container } : {}) };
     });
   },
 
@@ -596,7 +609,7 @@ const commands: Record<string, Command> = {
     if (mayUse(now)) markActive(id);
     const boxName = box ? containerName(await containers(), now.cookieStoreId) : undefined;
     return {
-      tabId: id, url: now.url, title: now.title, windowId: now.windowId,
+      tabId: id, ...tabInfo(now), windowId: now.windowId,
       ...(boxName ? { container: boxName } : {}), ...(new_window === true ? { newWindow: true } : {}),
       ...(timedOut ? { note: "load not complete after 15 s" } : {}),
     };
@@ -605,7 +618,7 @@ const commands: Record<string, Command> = {
   async tab_select({ tabId }) {
     const t = await browser.tabs.update(tabId as number, { active: true });
     await browser.windows.update(t!.windowId!, { focused: true }).catch(() => {});
-    return { tabId: t!.id, title: t!.title, url: t!.url };
+    return { tabId: t!.id, ...tabInfo(t!) };
   },
 
   async tab_close({ tabId }) {
@@ -625,13 +638,13 @@ const commands: Record<string, Command> = {
     const timedOut = await wait;
     const now = await browser.tabs.get(id);
     if (mayUse(now)) markActive(id);
-    return { tabId: now.id, url: now.url, title: now.title, ...(timedOut ? { note: "load not complete after 15 s. If Firefox is asking 'Leave page?', the user has unsaved changes there; ask them." } : {}) };
+    return { tabId: now.id, ...tabInfo(now), ...(timedOut ? { note: "load not complete after 15 s. If Firefox is asking 'Leave page?', the user has unsaved changes there; ask them." } : {}) };
   },
 
   async screenshot({ tabId }) {
     const { tab, width, height } = await readyForCapture(tabId);
     await sleep(60);
-    const dataUrl = await browser.tabs.captureVisibleTab(tab.windowId!, { format: "png" });
+    const dataUrl = await browser.tabs.captureTab(idOf(tab), { format: "png" });
     await assertUnchanged(tab);
     const bmp = await createImageBitmap(await (await fetch(dataUrl)).blob());
     const canvas = new OffscreenCanvas(width, height);
@@ -653,7 +666,7 @@ const commands: Record<string, Command> = {
     const px = Math.min((scale as number | undefined) ?? fit, ZOOM_MAX_SIDE / Math.max(w, h));
     await sleep(60);
     // rect is relative to the document, not the viewport
-    const dataUrl = await browser.tabs.captureVisibleTab(tab.windowId!, {
+    const dataUrl = await browser.tabs.captureTab(idOf(tab), {
       format: "png", rect: { x: left + scrollX, y: top + scrollY, width: w, height: h }, scale: px,
     });
     await assertUnchanged(tab);
@@ -683,7 +696,7 @@ const commands: Record<string, Command> = {
     const tab = await pageTab(tabId);
     if (tab.incognito) throw new Error("Console capture is off in private windows.");
     await ensureHooks(tab);
-    const text = await browser.tabs.sendMessage(idOf(tab), { __claudeHooks: true, cmd: "console_read", args: query }, { frameId: 0 }) as string | undefined;
+    const text = await browser.tabs.sendMessage(idOf(tab), { __claudeHooks: true, cmd: "console_read", args: askBeforeActing ? { ...query, _expectHost: originOf(tab.url) } : query }, { frameId: 0 }) as string | undefined;
     if (typeof text !== "string") throw new Error("Console capture is not running on this page. Reload the tab and try again.");
     return text;
   },
@@ -693,7 +706,7 @@ const commands: Record<string, Command> = {
     const q = query as NetworkQuery;
     const problem = q.status ? statusProblem(q.status) : "";
     if (problem) throw new Error(problem);
-    const text = netLog.read(idOf(tab), tab.url ?? "", q);
+    const text = netLog.read(idOf(tab), tab.url ?? "", q, askBeforeActing ? originOf(tab.url) : undefined);
     if (clear) netLog.clear(idOf(tab));
     return text;
   },
@@ -747,9 +760,14 @@ async function handleRequest(msg: { id: number; cmd: string; args?: CmdArgs }): 
   try {
     const fn = Object.hasOwn(commands, cmd) ? commands[cmd] : null;
     if (!fn) throw new Error(`Unknown command: ${cmd}`);
-    await ensureApproved(cmd, t);
+    const pass = await ensureApproved(cmd, t);
     if (t?.id !== undefined && INPUT_CMDS.has(cmd)) markActive(t.id);
-    const raw = await fn(pinned);
+    let raw = await fn(pinned);
+    if (pass && !FREE_IN_OWN_TAB.has(cmd) && !(await stillApproved(pass))) {
+      if (READING_TAB.has(cmd)) throw new Error(refusalFor("moved", pass.site));
+      const now = await browser.tabs.get(pass.tabId).catch(() => null);
+      raw = `Done. The tab ${now ? `is now on ${siteLabel(originOf(now.url))}` : "has closed"}, and the permission for ${siteLabel(pass.site)} no longer covers it.`;
+    }
     const result = NO_TAB_CMDS.has(cmd) || t?.id === undefined ? raw : withDialogs(await browser.tabs.get(t.id).catch(() => null), raw);
     if (stopRefusal(stopped, cmd)) throw new Error(STOPPED_MESSAGE);
     if (cmd !== "local_config" && cmd !== "tab_host") audit({ time: new Date().toISOString(), cmd, url, summary: priv ? "private window" : summarize(cmd, args, result) });

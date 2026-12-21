@@ -676,6 +676,7 @@ import { uploadProblem, uploadSummary, type UploadFile } from "./lib/upload";
     scroll: (a: Parameters<typeof scroll>[0] & Guarded) => act("scroll", scroll, a, a.x != null && a.y != null ? { x: a.x, y: a.y } : null),
     key: (a: { keys: string } & Guarded) => act("key", key, a, null),
   };
+  const READS: ReadonlySet<string> = new Set(["viewport", "read_page", "get_page_text", "find"]);
   // The caller (background.ts) sends each command the arguments its tool schema allows.
   const handlerTable: Record<string, (a: never) => unknown> = handlers;
 
@@ -684,6 +685,7 @@ import { uploadProblem, uploadSummary, type UploadFile } from "./lib/upload";
     try {
       const fn = Object.hasOwn(handlerTable, msg.cmd) ? handlerTable[msg.cmd] : null;
       if (!fn) throw new Error(`Unknown page command ${msg.cmd}`);
+      if (READS.has(msg.cmd)) assertHost(msg.cmd, (msg.args as Guarded | undefined)?._expectHost);
       return { ok: true, result: await fn((msg.args || {}) as never) };
     } catch (e) {
       return { ok: false, error: (e as Error)?.message || String(e) };

@@ -1,6 +1,7 @@
 import { createRing, type Ring } from "./ring";
 import { clock, indentLines } from "./console-report";
 import { redactUrl } from "./redact-url";
+import { originOf } from "./origin";
 
 export const NETWORK_CAP = 500;
 
@@ -21,10 +22,16 @@ export interface NetEvent {
   fromCache?: boolean;
   redirectUrl?: string;
   incognito?: boolean;
+  documentUrl?: string;
+  frameAncestors?: { url: string }[];
 }
+
+// The site of the page a request belongs to: for a page load the address itself, otherwise the top page that made it.
+const siteOf = (d: NetEvent): string | undefined => originOf(d.type === "main_frame" ? d.url : d.frameAncestors?.at(-1)?.url ?? d.documentUrl);
 
 interface Entry {
   id: string;
+  site: string | undefined;
   t0: number;
   method: string;
   type: string;
@@ -87,7 +94,7 @@ export function createNetworkLog(cap = NETWORK_CAP) {
       if (!tab) { tab = { ring: createRing<Entry>(cap), since: d.timeStamp }; tabs.set(d.tabId, tab); }
       // A redirect hop reuses the request id, so it must not wipe the hops before it.
       if (d.type === "main_frame" && !find(tab, d.requestId)) { tab.ring.clear(); tab.since = d.timeStamp; }
-      tab.ring.push({ id: d.requestId, t0: d.timeStamp, method: d.method, type: d.type, url: redactUrl(d.url), done: false });
+      tab.ring.push({ id: d.requestId, site: siteOf(d), t0: d.timeStamp, method: d.method, type: d.type, url: redactUrl(d.url), done: false });
     },
     redirect(d: NetEvent): void {
       finish(d, { status: d.statusCode, redirect: d.redirectUrl ? redactUrl(d.redirectUrl) : undefined });
@@ -100,11 +107,13 @@ export function createNetworkLog(cap = NETWORK_CAP) {
     },
     remove(tabId: number): void { tabs.delete(tabId); },
     clear(tabId?: number): void { if (tabId === undefined) tabs.clear(); else tabs.get(tabId)?.ring.clear(); },
-    read(tabId: number, url: string, q: NetworkQuery): string {
+    // With `site`, requests known to belong to another site's page are left out: only this one was approved.
+    read(tabId: number, url: string, q: NetworkQuery, site?: string): string {
       const tab = tabs.get(tabId);
       const dropped = tab?.ring.dropped() ? `, ${tab.ring.dropped()} dropped` : "";
       const head = `Network for ${url}${tab ? ` (captured since ${clock(tab.since)}${dropped})` : ""}:`;
-      const picked = tab ? select(tab.ring.items(), q) : [];
+      const items = (tab?.ring.items() ?? []).filter((e) => site === undefined || (e.site === site && (e.type !== "main_frame" || !e.redirect || originOf(e.redirect) === site)) || (e.site === undefined && e.type !== "main_frame"));
+      const picked = select(items, q);
       return picked.length ? [head, ...picked.map(line)].join("\n") : `${head}\nNo matching requests.`;
     },
   };

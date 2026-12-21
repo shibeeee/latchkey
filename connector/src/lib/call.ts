@@ -23,7 +23,7 @@ function remember(name: string, args: Record<string, unknown>, raw: unknown): vo
   }
   if (name === "tabs_list" && Array.isArray(raw)) {
     for (const t of raw) {
-      const o = isRecord(t) ? originOf(t.url) : undefined;
+      const o = isRecord(t) ? siteOf(t) : undefined;
       if (o && isRecord(t) && typeof t.tabId === "number") seen.set(t.tabId, o);
     }
     return;
@@ -36,7 +36,7 @@ function remember(name: string, args: Record<string, unknown>, raw: unknown): vo
     return;
   }
   if (!isRecord(raw) || typeof raw.tabId !== "number") return;
-  const o = originOf(raw.url);
+  const o = siteOf(raw);
   if (!o) return;
   seen.set(raw.tabId, o);
   lastTab = raw.tabId;
@@ -97,6 +97,8 @@ async function dispatch(link: Forwarder, name: string, args: Record<string, unkn
   return { result: withDialogs(textResult(stripDialogs(raw)), raw), raw };
 }
 
+// Tabs the user hasn't approved come back with their site instead of the full address.
+const siteOf = (r: Record<string, unknown>): string | undefined => originOf(r.url ?? r.site);
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 const dialogsOf = (raw: unknown): string[] => (isRecord(raw) && Array.isArray(raw.dialogs) ? raw.dialogs.filter((d): d is string => typeof d === "string") : []);
 

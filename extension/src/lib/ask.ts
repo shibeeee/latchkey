@@ -4,6 +4,7 @@ export const ASK_TTL_MS = 60_000;
 export const DENY_COOLDOWN_MS = 15_000;
 
 export const ACTING_ON_TAB: ReadonlySet<string> = new Set(["click", "type", "key", "form_input", "scroll", "hover", "drag", "file_upload", "navigate", "tab_close"]);
+export const READING_TAB: ReadonlySet<string> = new Set(["read_page", "get_page_text", "find", "screenshot", "zoom", "read_console_messages", "read_network_requests"]);
 
 export const NOT_A_SITE = "a page that isn't a website";
 export const siteLabel = (site: string | undefined): string => site ?? NOT_A_SITE;

@@ -128,13 +128,13 @@ test("an explicit other tabId re-pins to that tab's host", async () => {
   assert.deepStrictEqual(calls.at(-1), { cmd: "click", args: { x: 1, y: 1, tabId: 5, _expectHost: "https://e.test" } });
 });
 
-test("a step starting after the 120 s deadline fails", async () => {
+test("a step starting after the 180 s deadline fails", async () => {
   const { link } = fakeLink();
   let clock = 0;
-  const run = async () => { clock += 70_000; return { result: { content: [{ type: "text" as const, text: "ok" }] } }; };
+  const run = async () => { clock += 95_000; return { result: { content: [{ type: "text" as const, text: "ok" }] } }; };
   const r = await runBatch(link, [{ tool: "tabs_list" }, { tool: "tabs_list" }, { tool: "tabs_list" }, { tool: "tabs_list" }], run, () => clock);
   assert.strictEqual(r.isError, true);
-  assert.deepStrictEqual(texts(r).slice(-2), ["[3/4 tabs_list] Error: batch stopped: 120 s limit", "batch stopped at step 3 of 4; 1 later step was not run."]);
+  assert.deepStrictEqual(texts(r).slice(-2), ["[3/4 tabs_list] Error: batch stopped: 180 s limit", "batch stopped at step 3 of 4; 1 later step was not run."]);
 });
 
 test("a tab_host failure runs nothing", async () => {
@@ -221,6 +221,19 @@ test("tabs_list results pin explicit tabIds", async () => {
   forgetOrigins();
 });
 
+test("a tab that only reports its site still pins single calls and batches", async () => {
+  forgetOrigins();
+  const { link, calls } = fakeLink((cmd) => (cmd === "tab_open" ? { tabId: 6, site: "https://a.test", approved: false } : "ok"));
+  await callTool(link, "tab_open", { url: "https://a.test/x" });
+  await callTool(link, "click", { x: 1, y: 1 });
+  assert.deepStrictEqual(calls[1]!.args, { x: 1, y: 1, tabId: 6, _expectHost: "https://a.test" });
+  const r = await batch(link, [{ tool: "tab_open", args: { url: "https://a.test/x" } }, { tool: "click", args: { x: 1, y: 1 } }]);
+  assert.ok(!r.isError, texts(r).join());
+  const moved = await batch(fakeLink(() => ({ tabId: 6, site: "https://evil.test" })).link, [{ tool: "tab_open", args: { url: "https://a.test/x" } }, { tool: "click", args: { x: 1, y: 1 } }]);
+  assert.strictEqual(moved.isError, true);
+  forgetOrigins();
+});
+
 test("http to https on the same site is an upgrade, other changes are not", () => {
   assert.equal(isHttpsUpgrade("http://github.com", "https://github.com"), true);
   assert.equal(isHttpsUpgrade("https://github.com", "http://github.com"), false);
@@ -263,11 +276,14 @@ test("a per-tab permission denial ends the batch at that step with the user's me
   assert.deepStrictEqual(calls.map((c) => c.cmd), ["tab_host", "key", "click"]);
 });
 
-test("time spent waiting for the user's answer counts toward the batch deadline", async () => {
+test("a batch survives one full permission wait, but not an endless row of them", async () => {
   const { link } = fakeLink();
   let clock = 0;
-  const run = async (_l: Forwarder, name: string) => { clock += name === "click" ? 61_000 : 30_000; return { result: { content: [{ type: "text" as const, text: "ok" }] } }; };
-  const r = await runBatch(link, [{ tool: "click", args: { x: 1, y: 1 } }, { tool: "click", args: { x: 1, y: 1 } }, { tool: "tabs_list" }], run, () => clock);
+  const run = async (_l: Forwarder, name: string) => { clock += name === "click" ? 61_000 : 59_000; return { result: { content: [{ type: "text" as const, text: "ok" }] } }; };
+  const click = { tool: "click", args: { x: 1, y: 1 } };
+  assert.ok(!(await runBatch(link, [click, { tool: "tabs_list" }, { tool: "tabs_list" }], run, () => clock)).isError);
+  clock = 0;
+  const r = await runBatch(link, [click, click, click, { tool: "tabs_list" }], run, () => clock);
   assert.strictEqual(r.isError, true);
-  assert.match(texts(r).join("\n"), /\[3\/3 tabs_list\] Error: batch stopped: 120 s limit/);
+  assert.match(texts(r).join("\n"), /\[4\/4 tabs_list\] Error: batch stopped: 180 s limit/);
 });

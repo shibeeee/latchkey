@@ -28,11 +28,13 @@ const hints = (readOnly: boolean, destructive: boolean, openWorld: boolean, idem
   readOnlyHint: readOnly, destructiveHint: destructive, idempotentHint: idempotent, openWorldHint: openWorld,
 });
 
-// Acting in a tab the user already had open needs their OK in Firefox; reading never does.
+// Reading or acting on a page needs the user's OK for its site in Firefox.
+export const READING_TOOLS: ReadonlySet<string> = new Set(["read_page", "get_page_text", "find", "screenshot", "zoom", "read_console_messages", "read_network_requests"]);
 export const ACTING_TOOLS: ReadonlySet<string> = new Set(["navigate", "click", "hover", "drag", "file_upload", "type", "key", "scroll", "form_input", "tab_close"]);
-// A per-tab permission question can hold a command for up to 60 s, on top of the command itself.
-export const askWaitMs = (cmd: string): number => (ACTING_TOOLS.has(cmd) ? 60_000 : 0);
-const ASK_NOTE = " In a tab the user already had open this needs their OK in Firefox (they see a prompt and may refuse, or not answer), so prefer tab_open for new work. Tabs you opened yourself need no OK.";
+// A permission question can hold a command for up to 60 s, on top of the command itself.
+export const askWaitMs = (cmd: string): number => (ACTING_TOOLS.has(cmd) || READING_TOOLS.has(cmd) ? 60_000 : 0);
+const ASK_NOTE = " Needs the user's OK in Firefox for the site (they see a prompt and may refuse, or not answer). One OK covers reading and acting: in a tab the user opened it lasts until the tab moves to another site, in tabs you opened it covers that site until Firefox closes. A new site always asks.";
+const LOAD_NOTE = " In a tab the user opened this needs their OK in Firefox; in tabs you opened it doesn't.";
 
 const RAW_TOOLS: Tool[] = [
   {
@@ -42,7 +44,7 @@ const RAW_TOOLS: Tool[] = [
   },
   {
     name: "tabs_list", title: "List tabs",
-    description: "List the open Firefox tabs: tabId, title, URL, whether each is active, windowId, and container (only for tabs in a container). claudeMayAct says whether you may act in that tab without asking (tabs you opened). Reading any tab (screenshot, read_page, get_page_text, find, console, network) never needs permission.",
+    description: "List the open Firefox tabs: tabId, whether each is active, windowId, and container (only for tabs in a container). approved says whether the user has allowed you to read and act on that tab's site. Approved tabs show their title and URL; the others show only the site.",
     inputSchema: obj({}), annotations: hints(true, false, false, true),
   },
   {
@@ -52,7 +54,7 @@ const RAW_TOOLS: Tool[] = [
   },
   {
     name: "tab_open", title: "Open tab",
-    description: "Open a new tab at a URL, make it the active tab, and wait up to 15 s for it to load. Returns the new tabId and windowId. Tabs you open are yours to act in without asking; use this instead of taking over the user's existing tabs. Pass container to open it in one of the user's containers (with that container's sign-ins), and new_window to open it in a new window instead of the focused one.",
+    description: "Open a new tab at a URL, make it the active tab, and wait up to 15 s for it to load. Returns the new tabId and windowId. Opening a page never asks, but reading or acting on it does, once per site. Use this instead of taking over the user's existing tabs. Pass container to open it in one of the user's containers (with that container's sign-ins), and new_window to open it in a new window instead of the focused one.",
     inputSchema: obj({
       url: { type: "string", description: "The full web address (URL) to open" },
       container: { type: "string", description: "Container name from containers_list (case-insensitive), or its cookieStoreId. 'default' means no container. Defaults to Firefox's default for new tabs." },
@@ -263,7 +265,7 @@ const RAW_TOOLS: Tool[] = [
     annotations: hints(false, true, true),
   },
 ];
-export const TOOLS: Tool[] = RAW_TOOLS.map((t) => (ACTING_TOOLS.has(t.name) ? { ...t, description: t.description + ASK_NOTE } : t));
+export const TOOLS: Tool[] = RAW_TOOLS.map((t) => (askWaitMs(t.name) ? { ...t, description: t.description + (t.name === "navigate" || t.name === "tab_close" ? LOAD_NOTE : ASK_NOTE) } : t));
 export const TOOL_MAP = new Map(TOOLS.map((t) => [t.name, t]));
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);

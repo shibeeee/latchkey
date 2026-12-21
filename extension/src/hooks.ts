@@ -5,6 +5,7 @@ import { redact } from "./lib/redact";
 import { createRing } from "./lib/ring";
 import { describeArgs, errorText } from "./lib/describe";
 import { RING_CAP, clip, formatReport, type ConsoleLevel, type ConsoleEntry, type ReportQuery } from "./lib/console-report";
+import { originOf } from "./lib/origin";
 import { DEFAULT_DIALOG_MODE, decide, dialogLine, isDialogMode, MESSAGE_MAX, type DialogKind, type DialogState } from "./lib/dialog";
 
 (() => {
@@ -101,7 +102,8 @@ import { DEFAULT_DIALOG_MODE, decide, dialogLine, isDialogMode, MESSAGE_MAX, typ
       return Promise.resolve(true);
     }
     if (msg.cmd === "console_read") {
-      const q = (msg.args ?? {}) as ReportQuery & { clear?: boolean };
+      const q = (msg.args ?? {}) as ReportQuery & { clear?: boolean; _expectHost?: string };
+      if (q._expectHost !== undefined && originOf(location.href) !== q._expectHost) return undefined;
       const text = formatReport(ring.items(), { url: location.href, since, late, dropped: ring.dropped() }, q);
       if (q.clear) ring.clear();
       return Promise.resolve(text);

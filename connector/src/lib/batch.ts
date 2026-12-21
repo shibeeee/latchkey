@@ -10,7 +10,7 @@ interface Pin { tabId?: number; origin?: string }
 
 const MAX_IMAGES = 4;
 const MAX_WAIT_S = 60;
-const DEADLINE_MS = 120_000;
+const DEADLINE_MS = 180_000; // room for one 60 s permission question on top of the work
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 const FORBIDDEN = new Set(["batch", "connection_status"]);
 const IMAGE_TOOLS = new Set(["screenshot", "zoom"]);
@@ -102,9 +102,9 @@ export async function runBatch(link: Forwarder, actions: Action[], run: RunStep,
     if (result.isError) return stop(i);
     if (capped.cut) return stop(i);
     if (MOVES_TAB.has(name)) {
-      const r = (raw ?? {}) as { tabId?: unknown; url?: unknown };
+      const r = (raw ?? {}) as { tabId?: unknown; url?: unknown; site?: unknown };
       const tabId = typeof r.tabId === "number" ? r.tabId : pin.tabId;
-      const landed = originOf(r.url);
+      const landed = originOf(r.url ?? r.site);
       if (name !== "tab_select") {
         // The pin follows the page that was asked for. A redirect elsewhere ends the batch instead of moving the pin.
         const wanted = isHistoryStep(args.url) ? pin.origin : originOf(normalizeWebUrl(args.url));

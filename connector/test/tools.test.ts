@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert";
-import { ACTING_TOOLS, askWaitMs, checkArgs, FORWARDED_CMDS, TOOLS, TOOL_MAP, type Tool } from "../src/lib/tools";
+import { ACTING_TOOLS, READING_TOOLS, askWaitMs, checkArgs, FORWARDED_CMDS, TOOLS, TOOL_MAP, type Tool } from "../src/lib/tools";
 import { zoomResult } from "../src/lib/results";
 
 const tool = (name: string) => TOOL_MAP.get(name)!;
@@ -109,14 +109,15 @@ test("read_console_messages is forwarded and its arguments are checked", () => {
   assert.match(checkArgs(t, { pattern: "a.*" }), /unknown argument 'pattern'/);
 });
 
-test("acting tools tell the model about the per-tab OK; reading tools don't", () => {
-  for (const name of ACTING_TOOLS) {
-    assert.match(tool(name).description, /needs their OK in Firefox.*prefer tab_open/s, name);
-    assert.strictEqual(askWaitMs(name), 60_000);
+test("reading and acting tools tell the model about the OK and leave time for it; the rest don't", () => {
+  for (const name of ["read_page", "get_page_text", "find", "screenshot", "zoom", "read_console_messages", "read_network_requests"]) assert.ok(READING_TOOLS.has(name), name);
+  for (const name of [...ACTING_TOOLS, ...READING_TOOLS]) {
+    assert.match(tool(name).description, /needs (the user's|their) OK in Firefox/i, name);
+    assert.strictEqual(askWaitMs(name), 60_000, name);
   }
-  for (const name of ["read_page", "screenshot", "get_page_text", "find", "tab_open", "tabs_list"]) {
-    assert.doesNotMatch(tool(name).description, /needs their OK/, name);
+  for (const name of ["tab_open", "tab_select", "tabs_list"]) {
+    assert.doesNotMatch(tool(name).description, /OK in Firefox/, name);
     assert.strictEqual(askWaitMs(name), 0);
   }
-  assert.match(tool("tab_open").description, /without asking/);
+  assert.doesNotMatch(TOOLS.map((t) => t.description).join(" "), /never needs? permission|without asking/);
 });
