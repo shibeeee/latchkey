@@ -2,7 +2,11 @@
 
 Lets Claude use your own Firefox, one approved site at a time.
 
-**Unofficial.** Latchkey is a personal, hardened fork of [Claude for Firefox](https://github.com/d7omdev/claude-for-firefox) by d7om (version 1.9.0, commit `e805a02`). It isn't affiliated with or endorsed by Anthropic, Mozilla or the original author. It isn't published anywhere: you build it and run it from this folder.
+**Unofficial.** Latchkey is a personal, hardened fork of [Claude for Firefox](https://github.com/d7omdev/claude-for-firefox) by d7om (version 1.9.0, commit `e805a02`). It isn't affiliated with or endorsed by Anthropic, Mozilla or the original author. It's shared as is, with no promise of support.
+
+![Latchkey asking before Claude uses a site](docs/ask.png)
+
+> **Before you use it:** Claude acts in your real Firefox, with your sign-ins. A web page can try to trick an AI into doing something you didn't ask for. Allow only the sites a task needs, and keep an eye on it.
 
 ## What's different from the original
 
@@ -25,7 +29,29 @@ If you'd rather not be asked every time, turn on **Don't ask for sites Claude op
 
 Claude can load pages in its own tabs, and close those tabs, without asking. **Stop** freezes Claude everywhere until you press **Resume**.
 
-## Build
+![The toolbar popup](docs/popup.png)
+
+## Install
+
+You need Firefox 140 or newer, [Node.js](https://nodejs.org) 18 or newer, and a Claude app that runs MCP servers on your computer, such as Claude Desktop or Claude Code.
+
+1. From this repository's **Releases** page, download the add-on (`latchkey-1.9.0.xpi`, signed by Mozilla) and the helper (`latchkey-helper-1.9.0.zip`).
+2. Open the `.xpi` file in Firefox and choose **Add**.
+3. Unzip the helper, open a terminal in that folder and run `node connector/dist/index.js install`. It lists what it set up.
+4. Add the `latchkey` MCP server to your Claude app, using the command or settings that step 3 prints. On macOS and Linux it's added to Claude Code for you.
+5. Restart your Claude app. The toolbar popup should say **Connected**.
+
+Firefox doesn't update this add-on by itself. To update, repeat steps 1 to 3 with the newer files.
+
+Latchkey is developed and tested on Windows 11. The macOS and Linux code comes from the original and hasn't been tried in this fork.
+
+## Uninstall
+
+1. In the helper folder, run `node connector/dist/index.js uninstall`.
+2. If it prints a `claude mcp remove latchkey` command, run it. In other apps, delete the `latchkey` entry from the MCP settings.
+3. Remove the add-on in `about:addons`.
+
+## Build it yourself
 
 Needs [Bun](https://bun.sh) and [Node.js](https://nodejs.org) 18 or newer.
 
@@ -36,18 +62,7 @@ bun run check      # typecheck, build, tests, web-ext lint
 bun run --filter latchkey-addon build    # writes extension/build
 ```
 
-## Install
-
-1. In this folder, run `node connector/dist/index.js install`. It lists what it set up.
-2. Add the `latchkey` MCP server to your Claude app, using the command or settings that step 1 prints. On macOS and Linux it's added to Claude Code for you.
-3. In Firefox, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick `extension/build/manifest.json`. Firefox removes temporary add-ons when it closes, so repeat this step each time.
-4. Restart your Claude app.
-
-## Uninstall
-
-1. In this folder, run `node connector/dist/index.js uninstall`.
-2. If it prints a `claude mcp remove latchkey` command, run it. In other apps, delete the `latchkey` entry from the MCP settings.
-3. Remove the add-on in `about:debugging`, or just close Firefox.
+To try your own build, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick `extension/build/manifest.json`. Firefox removes temporary add-ons when it closes. The helper installs from this folder with the same command as above.
 
 ## What can't be hidden
 
